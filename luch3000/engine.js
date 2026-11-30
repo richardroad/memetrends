@@ -79,7 +79,7 @@ const LENS = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform sampler2D uTex, uGlyph; uniform vec2 uRes;
-uniform float uTime, uLens, uLensAmt, uLensP, uSym, uSymAmt, uSymSize, uSymDen, uSymN, uKal, uPix, uBeatN, uBeat, uBass, uHigh;
+uniform float uTime, uLens, uLensAmt, uLensP, uSym, uSymAmt, uSymSize, uSymDen, uSymN, uKal, uPix, uBeatN, uBeat, uBass, uHigh, uGlitch, uWave;
 uniform vec3 uPal[4];
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 vec2 hash2(vec2 p){ return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453); }
@@ -136,6 +136,9 @@ void main(){
   vec2 uv=vUv; vec2 px=1./uRes; float asp=uRes.x/uRes.y;
   if(uKal>.5){ vec2 p=(uv-.5)*vec2(asp,1.); float a=atan(p.y,p.x), r=length(p); float n=6.; a=mod(a,6.28318/n); a=abs(a-3.14159/n); p=vec2(cos(a),sin(a))*r; uv=p/vec2(asp,1.)+.5; }
   if(uPix>.5){ vec2 g=vec2(48.*asp,48.); uv=(floor(uv*g)+.5)/g; }
+  if(uWave>.5){ uv.x+=sin(uv.y*18.+uTime*4.)*.014*(1.+uBass); uv.y+=sin(uv.x*14.+uTime*3.)*.01; }
+  if(uGlitch>.5){ float tt=floor(uTime*14.); float sl=floor(uv.y*32.); uv.x+=(hash(vec2(sl,tt+1.))-.5)*.16*step(.6,hash(vec2(sl,tt)));
+    vec2 bl=floor(uv*vec2(16.,9.)); if(hash(bl+tt)>.9) uv=fract(uv+hash2(bl+tt)*.3); }
   vec3 base=src(uv); vec3 c=base;
   int Lz=int(uLens+.5); float cs=mix(6.,28.,uLensP);
   if(Lz==1){
@@ -228,11 +231,13 @@ void main(){
 const SCREEN = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
-uniform sampler2D uTex; uniform vec2 uRes; uniform float uScan, uTime, uMaster, uInvert, uMirror, uStrobe, uHoloOut;
+uniform sampler2D uTex; uniform vec2 uRes; uniform float uScan, uTime, uMaster, uInvert, uMirror, uStrobe, uHoloOut, uPrism, uMono;
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 void main(){
   vec2 uv=vUv; if(uMirror>.5) uv.x=uv.x<.5?uv.x:1.-uv.x;
   vec3 c=texture(uTex,uv).rgb;
+  if(uPrism>.5){ vec2 d=uv-.5; c=vec3(texture(uTex,.5+d*1.018).r,c.g,texture(uTex,.5+d*.982).b); c+=vec3(texture(uTex,.5+d*1.04).r,0.,texture(uTex,.5+d*.96).b)*.35; }
+  if(uMono>.5){ float l=dot(c,vec3(.299,.587,.114)); c=vec3(pow(l,.9)); }
   c=mix(c,vec3(1.)-clamp(c,0.,1.),uInvert);
   float sl=.5+.5*sin(gl_FragCoord.y*3.14159*.5);
   c*=mix(1.,.62+.38*sl,uScan);
@@ -387,7 +392,7 @@ class Engine {
     gl.uniform2f(u.uRes, this.W, this.H); gl.uniform1f(u.uTime, s.realTime);
     gl.uniform1f(u.uLens, k.lens || 0); gl.uniform1f(u.uLensAmt, k.lensAmt ?? 1); gl.uniform1f(u.uLensP, k.lensP ?? .5);
     gl.uniform1f(u.uSym, k.sym || 0); gl.uniform1f(u.uSymAmt, k.symAmt ?? .8); gl.uniform1f(u.uSymSize, k.symSize ?? .4); gl.uniform1f(u.uSymDen, k.symDen ?? .5); gl.uniform1f(u.uSymN, k.symN || 1);
-    gl.uniform1f(u.uKal, fx.kaleido ? 1 : 0); gl.uniform1f(u.uPix, fx.pixel ? 1 : 0);
+    gl.uniform1f(u.uKal, fx.kaleido ? 1 : 0); gl.uniform1f(u.uPix, fx.pixel ? 1 : 0); gl.uniform1f(u.uGlitch, fx.glitch ? 1 : 0); gl.uniform1f(u.uWave, fx.wave ? 1 : 0);
     gl.uniform1f(u.uBeatN, s.beatN || 0); gl.uniform1f(u.uBeat, s.beat); gl.uniform1f(u.uBass, s.bass); gl.uniform1f(u.uHigh, s.high);
     if (k.palRGB) gl.uniform3fv(u.uPal, k.palRGB);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -397,7 +402,7 @@ class Engine {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.W, this.H); gl.useProgram(this.screen.p);
     this._bind(0, tex, u.uTex); gl.uniform2f(u.uRes, this.W, this.H);
     gl.uniform1f(u.uScan, scan); gl.uniform1f(u.uTime, s.realTime); gl.uniform1f(u.uMaster, master);
-    gl.uniform1f(u.uHoloOut, this.holo || 0); gl.uniform1f(u.uInvert, fx.invert ? 1 : 0); gl.uniform1f(u.uMirror, fx.mirror ? 1 : 0); gl.uniform1f(u.uStrobe, fx.strobe ?? 1);
+    gl.uniform1f(u.uHoloOut, this.holo || 0); gl.uniform1f(u.uPrism, fx.prism ? 1 : 0); gl.uniform1f(u.uMono, fx.mono ? 1 : 0); gl.uniform1f(u.uInvert, fx.invert ? 1 : 0); gl.uniform1f(u.uMirror, fx.mirror ? 1 : 0); gl.uniform1f(u.uStrobe, fx.strobe ?? 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   clearFeedback() { const gl = this.gl; if (!this.T) return; for (const t of [this.T.f0, this.T.f1]) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); } }

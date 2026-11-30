@@ -518,13 +518,15 @@ A.attack = .002 + .04 * .3; A.release = .02 + .2025 * 1.2;
 $("agc").addEventListener("change", e => A.agc = e.target.checked);
 
 /* ================= live effects (pads) ================= */
-const PADS = [["strobe", "Строб", "Q"], ["freeze", "Стоп-кадр", "W"], ["invert", "Инверсия", "E"], ["mirror", "Зеркало", "R"], ["punch", "Удар зума", "A"], ["rgb", "RGB-взрыв", "D"], ["kaleido", "Калейдо", "Z"], ["pixel", "Пиксели", "X"], ["echo", "Эхо", "C"]];
+const PADS = [["strobe", "Строб", "Q"], ["freeze", "Стоп-кадр", "W"], ["invert", "Инверсия", "E"], ["mirror", "Зеркало", "R"], ["punch", "Удар зума", "A"], ["rgb", "RGB-взрыв", "D"], ["kaleido", "Калейдо", "Z"], ["pixel", "Пиксели", "X"], ["echo", "Эхо", "C"],
+  ["glitch", "Глитч", "G"], ["wave", "Волна", "V"], ["prism", "Призма", "H"], ["tunnel", "Туннель", "N"], ["mono", "Ч/Б", "M"], ["fast", "Быстрее", "J"], ["slow", "Медленнее", "K"], ["stutter", "Заикание", "L"]];
 const FX = { held: {}, latched: {} };
 const padEls = {};
 PADS.forEach(([k, l, key]) => {
   const b = document.createElement("button"); b.type = "button"; b.className = "pad"; b.dataset.pad = k; b.setAttribute("aria-pressed", "false");
   b.innerHTML = `<kbd>${key}</kbd><span></span>`; b.querySelector("span").textContent = l; b.title = `${l}: держи ${key}, Shift+${key} фиксирует`;
-  b.addEventListener("pointerdown", e => { if (Midi.learning) { Midi.target(b, { kind: "pad", id: k }); return; } if (e.shiftKey) latch(k); else hold(k, true); });
+  b.addEventListener("pointerdown", e => { e.preventDefault(); if (Midi.learning) { Midi.target(b, { kind: "pad", id: k }); return; } if (e.shiftKey) latch(k); else hold(k, true); });
+  b.addEventListener("contextmenu", e => e.preventDefault());
   b.addEventListener("pointerup", () => hold(k, false)); b.addEventListener("pointerleave", () => hold(k, false));
   $("pads").appendChild(b); padEls[k] = b;
 });
@@ -535,9 +537,9 @@ function latch(k) { FX.latched[k] = !FX.latched[k]; paintPad(k); }
 function fxState() {
   return {
     strobe: fxOn("strobe") ? ((Clock.pos * 4) % 1 < .5 ? 1 : 0) : 1,
-    freeze: fxOn("freeze"), invert: fxOn("invert"), mirror: fxOn("mirror"),
+    freeze: fxOn("freeze") || (fxOn("stutter") && (Clock.pos * 4) % 1 > .35), invert: fxOn("invert"), mirror: fxOn("mirror"),
     punch: fxOn("punch") ? Clock.pulse : 0,
-    kaleido: fxOn("kaleido"), pixel: fxOn("pixel"),
+    kaleido: fxOn("kaleido"), pixel: fxOn("pixel"), glitch: fxOn("glitch"), wave: fxOn("wave"), prism: fxOn("prism"), mono: fxOn("mono"),
   };
 }
 
@@ -1047,7 +1049,7 @@ document.addEventListener("click", e => { if (!e.target.closest(".skinwrap")) to
 applySkin(lsGet("luch.skin", "bort07"));
 
 /* ================= output ================= */
-const toggleScene = () => { document.body.classList.toggle("scene"); if (document.body.classList.contains("scene")) toast("Сцена: S вернуть пульт"); };
+const toggleScene = () => { document.body.classList.toggle("scene"); setTimeout(() => Monitor.sync()); if (document.body.classList.contains("scene")) toast("Сцена: S вернуть пульт"); };
 $("sceneBtn").addEventListener("click", toggleScene);
 $("saveBtn").addEventListener("click", async () => {
   const s = active(); if (!s) return;
@@ -1125,9 +1127,39 @@ $("export3D").addEventListener("click", () => {
   }, 30);
 });
 
+/* ================= mini monitor ================= */
+const Monitor = {
+  el: $("monitor"), cv: $("monCanvas"), ctx: $("monCanvas").getContext("2d", { alpha: false }), pinned: lsGet("luch.mon", { on: false, x: null, y: null }),
+  get visible() { return !this.el.hidden; },
+  sync() {
+    const narrowPane = innerWidth <= 1100 && document.body.dataset.pane !== "none";
+    const on = (this.pinned.on || narrowPane) && !document.body.classList.contains("scene");
+    this.el.hidden = !on; $("monBtn").setAttribute("aria-pressed", !!this.pinned.on);
+    document.body.classList.toggle("mon-docked", on && innerWidth <= 1100);
+    if (on) this.place();
+  },
+  place() {
+    if (document.body.classList.contains("mon-docked")) return;
+    const r = this.el.getBoundingClientRect(), w = r.width || 300, h = r.height || 190;
+    let x = this.pinned.x, y = this.pinned.y;
+    if (x == null || innerWidth <= 1100) { x = innerWidth - w - 16; y = innerWidth <= 1100 ? 70 : innerHeight * .5 - h / 2; }
+    x = Math.max(8, Math.min(innerWidth - w - 8, x)); y = Math.max(8, Math.min(innerHeight - h - 8, y));
+    this.el.style.left = x + "px"; this.el.style.top = y + "px";
+  },
+  draw() { if (!this.visible) return; const c = this.cv; this.ctx.drawImage($("stage"), 0, 0, c.width, c.height); },
+};
+$("monBtn").addEventListener("click", () => { Monitor.pinned.on = !Monitor.pinned.on; lsSet("luch.mon", Monitor.pinned); Monitor.sync(); });
+$("monClose").addEventListener("click", () => { Monitor.pinned.on = false; lsSet("luch.mon", Monitor.pinned); if (innerWidth <= 1100) document.body.dataset.pane = "none"; Monitor.sync(); });
+(() => { let d = null; const head = $("monHead");
+  head.addEventListener("pointerdown", e => { if (e.target.closest("button") || document.body.classList.contains("mon-docked")) return; const r = Monitor.el.getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top }; head.setPointerCapture(e.pointerId); });
+  head.addEventListener("pointermove", e => { if (!d) return; Monitor.pinned.x = e.clientX - d.dx; Monitor.pinned.y = e.clientY - d.dy; Monitor.place(); });
+  head.addEventListener("pointerup", () => { if (d) lsSet("luch.mon", Monitor.pinned); d = null; });
+})();
+addEventListener("resize", () => Monitor.sync());
+
 /* ================= keyboard ================= */
 async function toggleFS() { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch (e) { toast("Полный экран здесь недоступен"); } }
-const PAD_KEYS = { q: "strobe", й: "strobe", w: "freeze", ц: "freeze", e: "invert", у: "invert", r: "mirror", к: "mirror", a: "punch", ф: "punch", d: "rgb", в: "rgb", z: "kaleido", я: "kaleido", x: "pixel", ч: "pixel", c: "echo", с: "echo" };
+const PAD_KEYS = { q: "strobe", й: "strobe", w: "freeze", ц: "freeze", e: "invert", у: "invert", r: "mirror", к: "mirror", a: "punch", ф: "punch", d: "rgb", в: "rgb", z: "kaleido", я: "kaleido", x: "pixel", ч: "pixel", c: "echo", с: "echo", g: "glitch", п: "glitch", v: "wave", м: "wave", h: "prism", р: "prism", n: "tunnel", т: "tunnel", m: "mono", ь: "mono", j: "fast", о: "fast", k: "slow", л: "slow", l: "stutter", д: "stutter" };
 addEventListener("keydown", e => {
   if (e.target.closest && e.target.closest("textarea, input:not([type=color]):not([type=checkbox]), select")) return;
   if (e.target.classList?.contains("knob") && e.key.startsWith("Arrow")) return;
@@ -1148,6 +1180,7 @@ addEventListener("blur", () => Object.keys(FX.held).forEach(k => hold(k, false))
 document.querySelectorAll(".mobtabs button").forEach(b => b.addEventListener("click", () => {
   document.body.dataset.pane = document.body.dataset.pane === b.dataset.pane ? "none" : b.dataset.pane;
   document.querySelectorAll(".mobtabs button").forEach(x => x.setAttribute("aria-pressed", x.dataset.pane === document.body.dataset.pane));
+  Monitor.sync();
 }));
 document.body.dataset.pane = "none";
 
@@ -1160,7 +1193,7 @@ function size() {
 const beatEls = [...$("beats").children];
 let last = performance.now(), t = 0, frames = 0, fpsT = 0, sec = -1, uiTick = 0;
 function frame(now) {
-  const dt = Math.min((now - last) / 1000, .1); last = now; t += dt;
+  const dt = Math.min((now - last) / 1000, .1); last = now; t += dt * (fxOn("fast") ? 3 : fxOn("slow") ? .25 : 1);
   size(); analyse(dt, now); Clock.step(dt); Mod.update(dt);
   if (live.b && live.xMode === "auto") { live.x += dt / Math.max(live.xDur, .05); if (live.x >= 1) { live.a = live.b; live.b = null; live.x = 0; bindDeck(); } }
   live.master += ((live.blackout ? 0 : live.masterTarget) - live.master) * (1 - Math.exp(-dt * 6));
@@ -1171,10 +1204,12 @@ function frame(now) {
     const eb = live.b ? { prog: live.b.prog, preset: Mod.effective(live.b), layers: live.b.eff.layers } : null;
     const post = { ...lead.eff.post }; if (fxOn("rgb")) post.chroma = Math.min(1, post.chroma + .5 + Clock.pulse * .5);
     if (fxOn("echo")) post.trail = .97;
+    if (fxOn("tunnel")) { post.zoom = .66; post.trail = Math.max(post.trail, .9); post.twist = .53; }
     const lk = lead.eff.look; Epoch.ensureAtlas(lk.sym);
     const look = { lens: LENS_IDX[lk.lens] || 0, lensAmt: lk.lensAmt, lensP: lk.lensP, sym: lk.symMode, symAmt: lk.symAmt, symSize: lk.symSize, symDen: lk.symDen, symN: Epoch.count, palRGB: lead.eff.palRGB };
     const s = { time: t, bass: A.bass, mid: A.mid, high: A.high, level: A.level, beat: Math.max(Clock.pulse * (A.live || !A.el ? 1 : 0), A.onset * .6), realTime: now / 1000, beatN: Math.floor(Clock.pos) };
     E.frame(s, ea, eb, live.b ? live.x : 0, post, post.scan, live.master, fxState(), look);
+    Monitor.draw();
     if (wantShot) { wantShot = false; $("stage").toBlob(b => b && offer(b, `luch3000-${Date.now()}.png`), "image/png"); }
     if (++uiTick % 3 === 0) {
       styleKnobs.forEach((k, i) => k.setMod(lead.preset.mods.some(m => m.dst === "p" + i) ? lead.eff.params[i] : null));
@@ -1213,6 +1248,7 @@ Store.init();
 setMode("pick");
 showPane("query");
 Media.init();
+Monitor.sync();
 window.LUCH = { engine: E, styles, makePreset, apply, randomScene, addSculpt };
 requestAnimationFrame(frame);
 })();

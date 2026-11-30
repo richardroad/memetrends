@@ -2,7 +2,7 @@
 <link rel="artifact-thumbnail" href="thumb.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jura:wght@500;600;700&family=Exo+2:ital,wght@0,600;0,700;1,600;1,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=VT323&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jura:wght@500;600;700&family=Exo+2:ital,wght@0,600;0,700;1,600;1,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=VT323&family=Press+Start+2P&family=Pixelify+Sans:wght@500;700&display=swap">
 <style>
 /* Layout: the screen is a starship viewport. Status bar on top, query/modulation console left, library right,
    instrument deck along the bottom; the centre stays open glass with reticle corners over the live render.
@@ -33,6 +33,9 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+.hull, .hull *, .monitor, .monitor * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.hull textarea, .hull input[type=text] { -webkit-user-select: text; user-select: text; }
+.log li { -webkit-user-select: text; user-select: text; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
 body { background: var(--void); color: var(--ink); font-family: var(--f-body); font-size: 13px; overflow: hidden; }
@@ -213,9 +216,9 @@ body.scene .hull > * { pointer-events: none; }
 .mh { font-family: var(--f-display); font-weight: 700; font-size: 10.5px; letter-spacing: .2em; color: var(--ink-dim); display: flex; gap: 8px; white-space: nowrap; overflow: hidden; align-items: center; }
 .mh b { color: var(--phos); font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
 .knobs { display: flex; gap: 4px; flex-wrap: wrap; }
-.knobs.cols3 { display: grid; grid-template-columns: repeat(3, 56px); }
-#styleKnobs { display: grid; grid-template-columns: repeat(4, 56px); }
-.knob { display: grid; justify-items: center; gap: 1px; width: 56px; cursor: ns-resize; user-select: none; touch-action: none; border-radius: 8px; position: relative; }
+.knobs.cols3 { display: grid; grid-template-columns: repeat(3, 52px); }
+#styleKnobs { display: grid; grid-template-columns: repeat(4, 52px); }
+.knob { display: grid; justify-items: center; gap: 1px; width: 52px; cursor: ns-resize; user-select: none; touch-action: none; border-radius: 8px; position: relative; }
 .knob svg { width: 46px; height: 46px; display: block; overflow: visible; }
 .knob .trk { stroke: color-mix(in srgb, var(--phos) 14%, transparent); }
 .knob .val { stroke: var(--phos); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--phos) 80%, transparent)); }
@@ -233,7 +236,7 @@ body.midilearn .knob, body.midilearn .pad { outline: 1px dashed color-mix(in srg
 .swatch { width: 34px; height: 34px; border-radius: 8px; overflow: hidden; position: relative; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), 0 0 10px rgba(0,0,0,.6); }
 .swatch input { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); border: 0; padding: 0; cursor: pointer; background: none; }
 .swatch::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255,255,255,.35), transparent 45%); }
-#scope { width: 150px; height: 46px; display: block; border-radius: 8px; background: rgba(0,8,4,.8); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 18%, transparent); }
+#scope { width: 140px; height: 44px; display: block; border-radius: 8px; background: rgba(0,8,4,.8); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 18%, transparent); }
 .src { font-family: var(--f-mono); font-size: 10px; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
 .bpmrow { display: flex; align-items: baseline; gap: 8px; }
 .bpmrow .seg { font-size: 34px; min-width: 3ch; }
@@ -243,9 +246,9 @@ body.midilearn .knob, body.midilearn .pad { outline: 1px dashed color-mix(in srg
 .beats i.on { background: var(--phos); box-shadow: 0 0 8px var(--phos); }
 .beats i.one.on { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
 .mini { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; font-size: 10px; color: var(--ink-dim); font-family: var(--f-mono); }
-.pads { display: grid; grid-template-columns: repeat(3, 54px); gap: 5px; }
-.pad { height: 44px; border-radius: 8px; border: 0; cursor: pointer; display: grid; place-items: center; align-content: center; gap: 1px; color: var(--ink); font-family: var(--f-display); font-weight: 700; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.02) 50%, rgba(0,0,0,.2)), rgba(0,0,0,.45); box-shadow: inset 0 0 0 1px var(--edge), inset 0 -2px 6px rgba(0,0,0,.6); user-select: none; touch-action: none; }
-.pad kbd { font-family: var(--f-seg); font-size: 14px; color: var(--ink-faint); line-height: .9; }
+.pads { display: grid; grid-template-columns: repeat(5, 44px); gap: 4px; }
+.pad { height: 36px; border-radius: 7px; border: 0; cursor: pointer; display: grid; place-items: center; align-content: center; gap: 1px; color: var(--ink); font-family: var(--f-display); font-weight: 700; font-size: 8px; letter-spacing: .02em; text-transform: uppercase; overflow: hidden; background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.02) 50%, rgba(0,0,0,.2)), rgba(0,0,0,.45); box-shadow: inset 0 0 0 1px var(--edge), inset 0 -2px 6px rgba(0,0,0,.6); user-select: none; touch-action: none; }
+.pad kbd { font-family: var(--f-seg); font-size: 12px; color: var(--ink-faint); line-height: .9; }
 .pad[aria-pressed="true"] { background: radial-gradient(circle at 50% 40%, rgba(255,255,255,.55), transparent 70%), var(--amber); color: #241000; box-shadow: 0 0 18px color-mix(in srgb, var(--amber) 60%, transparent); }
 .pad[aria-pressed="true"] kbd { color: #241000; }
 .pad.latched { box-shadow: inset 0 0 0 2px #fff, 0 0 18px color-mix(in srgb, var(--amber) 60%, transparent); }
@@ -256,8 +259,18 @@ body.midilearn .knob, body.midilearn .pad { outline: 1px dashed color-mix(in srg
 .fader::-moz-range-thumb { width: 14px; height: 24px; border-radius: 3px; background: var(--knob-mid); border: 0; }
 .fader:disabled { opacity: .35; }
 .master-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-select.sel { max-width: 120px; font-family: var(--f-mono); font-size: 10.5px; color: var(--ink); background: rgba(0,0,0,.5); border: 1px solid var(--edge); border-radius: 6px; padding: 3px 4px; }
+select.sel { max-width: 104px; font-family: var(--f-mono); font-size: 10.5px; color: var(--ink); background: rgba(0,0,0,.5); border: 1px solid var(--edge); border-radius: 6px; padding: 3px 4px; }
 
+.monitor { position: fixed; z-index: 30; width: 300px; padding: 0 6px 6px; border-radius: max(10px, var(--radius)); background: var(--hull-deep); box-shadow: inset 0 0 0 1px var(--edge-hot), 0 14px 40px rgba(0,0,0,.6); }
+.mon-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 2px; cursor: grab; font-family: var(--f-display); font-weight: 700; font-size: 10px; letter-spacing: .18em; color: var(--ink-dim); touch-action: none; }
+.mon-head .led { margin-right: 6px; }
+.mon-head button { border: 0; background: transparent; color: var(--ink-dim); font-size: 15px; cursor: pointer; line-height: 1; padding: 0 4px; }
+.monitor canvas { width: 100%; aspect-ratio: 16 / 9; height: auto; display: block; border-radius: max(6px, calc(var(--radius) - 4px)); background: #000; }
+.module:has(#scope) { width: 164px; }
+.module:has(#scope) .row { gap: 4px; }
+body.mon-docked .monitor { left: max(12px, env(safe-area-inset-left, 0px)) !important; right: max(12px, env(safe-area-inset-right, 0px)); width: auto; top: calc(env(safe-area-inset-top, 0px) + 62px) !important; }
+body.mon-docked .mon-head { cursor: default; }
+body.mon-docked .query, body.mon-docked .lib, body.mon-docked .deck { margin-top: calc((100vw - 36px) * 9 / 16 + 40px); }
 .toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 66px); transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: var(--hull-deep); box-shadow: inset 0 0 0 1px var(--edge-hot); font-family: var(--f-mono); font-size: 11.5px; color: var(--phos); opacity: 0; transition: opacity .25s; pointer-events: none; max-width: calc(100vw - 32px); text-align: center; z-index: 5; }
 .toast.show { opacity: 1; }
 .scene-hint { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); font-family: var(--f-mono); font-size: 10px; color: color-mix(in srgb, var(--phos) 35%, transparent); opacity: 0; transition: opacity .4s; pointer-events: none; }
@@ -275,7 +288,9 @@ body.scene .scene-hint { opacity: 1; }
   .mobtabs { grid-area: mob; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .mobtabs .aqua { padding: 9px 4px; font-size: 10px; letter-spacing: .06em; }
   .mobtabs .aqua[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--phos), 0 0 14px color-mix(in srgb, var(--phos) 35%, transparent); color: var(--phos); }
-  .readouts .hide-narrow, .logo small { display: none; }
+  .readouts .hide-narrow, .logo small, #monBtn, .ticker { display: none; }
+  .bar { gap: 8px; }
+  .readouts { padding: 2px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .hull, .toast { transition: none; } .led.busy, .chip[aria-pressed="true"], .aqua.learn { animation: none; } }
 </style>
@@ -291,6 +306,7 @@ body.scene .scene-hint { opacity: 1; }
       <span class="seg" id="clock">00:00:00</span>
       <span class="seg-l hide-narrow">КАДР/С</span><span class="seg hide-narrow" id="fps">--</span>
     </div>
+    <button class="aqua small" id="monBtn" type="button" aria-pressed="false" title="Компактное окно с живой картинкой">Монитор</button>
     <div class="skinwrap" id="matterWrap">
       <button class="aqua small" id="matterBtn" type="button" aria-haspopup="true" aria-expanded="false">Материя</button>
       <div class="skinmenu" id="matterMenu" role="menu" hidden>
@@ -452,7 +468,11 @@ body.scene .scene-hint { opacity: 1; }
     <button class="aqua" data-pane="none" type="button">Экран</button>
   </nav>
 </div>
-<div class="scene-hint">S пульт · ← → · 1–9 · B затемнение · F экран · T тап · Q W E R A D Z X C эффекты</div>
+<div class="monitor" id="monitor" hidden aria-label="Монитор выхода">
+  <div class="mon-head" id="monHead"><span><span class="led on" style="display:inline-block"></span>МОНИТОР · ВЫХОД 1</span><button type="button" id="monClose" aria-label="Закрыть монитор">×</button></div>
+  <canvas id="monCanvas" width="384" height="216"></canvas>
+</div>
+<div class="scene-hint">S пульт · ← → · 1–9 · B затемнение · F экран · T тап · Q W E R A D Z X C G V H N M J K L эффекты</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="skins.js"></script>
