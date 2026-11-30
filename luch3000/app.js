@@ -164,12 +164,23 @@ const Store = {
 
 /* ================= decks A / B ================= */
 const live = { a: null, b: null, x: 0, xDur: 1.5, xMode: "auto", master: 1, blackout: false, masterTarget: 1, quant: 4, pending: null, liveKey: "", cueKey: "" };
+/** Styles with text: build the distance-field texture (and refresh the shader if the font changed the width). */
+function ensureText(st) {
+  if (!st || !st.scene || !st.scene.text) return;
+  const T = st.scene.text, key = T.str + "|" + T.font;
+  if (st.textKey === key && st.textTex) return;
+  const tf = LuchSculpt.textSDF(T.str, T.font);
+  st.tf = tf; st.textTex = E.textTexture(tf, st.textTex); st.textInfo = [tf.asp, tf.range]; st.textKey = key;
+  if (Math.abs((T.asp || 0) - tf.asp) > .02) { T.asp = tf.asp; st.glsl = LuchSculpt.glslScene(st.scene); }
+}
 function compile(preset) {
   const st = styles.get(preset.style); if (!st) { log("Стиль «" + preset.style + "» не найден.", "err"); return null; }
+  ensureText(st);
   const prog = E.program(st);
   if (prog.error) { log("Стиль «" + st.name + "» не компилируется: " + String(prog.error).split("\n")[0], "err"); return null; }
-  const slot = { preset, prog, style: st, eff: { params: preset.params.slice(), post: { ...preset.post }, look: { ...preset.look }, palRGB: preset.palRGB, seed: preset.seed, xf: { zoom: 1, spin: 0 } } };
-  slot.layerProgs = preset.layers.map(L => { const ls = styles.get(L.style); const pr = ls ? E.program(ls) : { error: "нет стиля" }; if (pr.error) log("Слой «" + L.style + "» не компилируется.", "err"); if (L.style === "media" && L.media) Media.ensure(L.media); return pr; });
+  const slot = { preset, prog, style: st, eff: { params: preset.params.slice(), post: { ...preset.post }, look: { ...preset.look }, palRGB: preset.palRGB, seed: preset.seed, xf: { zoom: 1, spin: 0 }, textTex: st.textTex, textInfo: st.textInfo } };
+  slot.layerStyles = preset.layers.map(L => styles.get(L.style));
+  slot.layerProgs = preset.layers.map(L => { const ls = styles.get(L.style); ensureText(ls); const pr = ls ? E.program(ls) : { error: "нет стиля" }; if (pr.error) log("Слой «" + L.style + "» не компилируется.", "err"); if (L.style === "media" && L.media) Media.ensure(L.media); return pr; });
   slot.eff.layers = preset.layers.map(() => ({ preset: { params: new Array(8).fill(.5), palRGB: preset.palRGB, seed: preset.seed, xf: { zoom: 1, spin: 0 } }, op: 0, amt: 0, prog: null }));
   return slot;
 }
@@ -450,6 +461,7 @@ const Mod = {
     e.xf.zoom = zoomOf(lv.xfZoom); e.xf.spin = spinOf(lv.xfSpin);
     if (e.layers.length !== p.layers.length) e.layers = p.layers.map(() => ({ preset: { params: new Array(8).fill(.5), xf: { zoom: 1, spin: 0 } }, op: 0, amt: 0, prog: null }));
     p.layers.forEach((L, i) => { const el = e.layers[i]; for (let j = 0; j < 8; j++) el.preset.params[j] = L.params[j];
+      const ls = slot.layerStyles?.[i]; if (ls) { el.preset.textTex = ls.textTex; el.preset.textInfo = ls.textInfo; }
       el.preset.palRGB = p.palRGB; el.preset.seed = p.seed + i * 17; el.preset.xf.zoom = zoomOf(lv["l" + (i + 1) + "Zoom"]); el.preset.xf.spin = spinOf(lv["l" + (i + 1) + "Spin"]);
       el.op = OP_IDX[L.op] || 0; el.amt = lv["l" + (i + 1) + "Amt"]; el.prog = slot.layerProgs?.[i] || null; });
     e.palRGB = p.palRGB; e.seed = p.seed;
@@ -553,7 +565,7 @@ function pumpThumbs() {
   if (pumpThumbs.busy || !thumbQueue.length) return; pumpThumbs.busy = true;
   setTimeout(() => {
     const j = thumbQueue.shift();
-    if (!thumbs.has(j.key)) { const url = E.thumb(j.style, j.preset, THUMB_S); if (url) thumbs.set(j.key, url); }
+    if (!thumbs.has(j.key)) { ensureText(j.style); j.preset.textTex = j.style.textTex; j.preset.textInfo = j.style.textInfo; const url = E.thumb(j.style, j.preset, THUMB_S); if (url) thumbs.set(j.key, url); }
     if (thumbs.has(j.key)) { j.img.src = thumbs.get(j.key); thumbQueue.filter(q => q.key === j.key).forEach(q => q.img.src = thumbs.get(j.key)); }
     pumpThumbs.busy = false; pumpThumbs();
   }, 30);
@@ -612,12 +624,74 @@ function step(dir, auto) {
 
 /* ================= left panel tabs ================= */
 function showPane(p) {
-  for (const k of ["Query", "Mod", "Epoch", "Layers"]) { $("pane" + k).hidden = p !== k.toLowerCase(); $("pt" + k).setAttribute("aria-selected", p === k.toLowerCase()); }
+  for (const k of ["Query", "Mod", "Epoch", "Layers", "Studio"]) { $("pane" + k).hidden = p !== k.toLowerCase(); $("pt" + k).setAttribute("aria-selected", p === k.toLowerCase()); }
 }
 $("ptQuery").addEventListener("click", () => showPane("query"));
 $("ptMod").addEventListener("click", () => showPane("mod"));
 $("ptEpoch").addEventListener("click", () => showPane("epoch"));
 $("ptLayers").addEventListener("click", () => showPane("layers"));
+$("ptStudio").addEventListener("click", () => { showPane("studio"); Studio.open(); });
+
+/* ================= 3D studio: words, symbols, signs ================= */
+const Studio = {
+  st: lsGet("luch.studio", { str: "ЛУЧ", font: "Unbounded", tpl: "chrome", depth: null, bevel: null, size: 1 }),
+  fontsReady: false, timer: 0, thumbsFor: "",
+  save() { lsSet("luch.studio", this.st); },
+  async open() {
+    if (!this.fontsReady) {
+      try { await Promise.all(LuchSculpt.FONTS.map(([f, w]) => document.fonts.load(`${w} 64px "${f}"`, "ЛУЧAZ"))); } catch (e) {}
+      this.fontsReady = true;
+    }
+    this.paint(); this.thumbs();
+  },
+  textSpec() { const tf = LuchSculpt.textSDF(this.st.str || "ЛУЧ", this.st.font); return { str: this.st.str || "ЛУЧ", font: this.st.font, asp: tf.asp }; },
+  build(variation) {
+    const T = LuchSculpt.TEMPLATES.find(x => x.id === this.st.tpl) || LuchSculpt.TEMPLATES[0];
+    const sc = LuchSculpt.studioScene(T.id, this.textSpec(), { depth: this.st.depth ?? undefined, bevel: this.st.bevel ?? undefined, size: this.st.size });
+    if (variation) { sc.render = Math.floor(Math.random() * 9); sc.orbit = Math.random() * .6; sc.tilt = .3 + Math.random() * .4; }
+    const st = addSculpt(sc, true);
+    const pal = variation ? pick(ERA_PALETTES)[1] : T.pal;
+    const p = makePreset(st, { name: sc.name, palette: pal, note: `3D-студия: шаблон «${T.name}», шрифт «${(LuchSculpt.FONTS.find(x => x[0] === this.st.font) || [])[2]}».`,
+      mods: [{ src: "bass", dst: "p1", amt: .3 }, { src: "lfo2", dst: "p3", amt: .15 }] });
+    apply(p, { instant: true, key: "" });
+    return p;
+  },
+  rebuildSoon() { clearTimeout(this.timer); this.timer = setTimeout(() => { this.build(); this.thumbs(); }, 380); },
+  paint() {
+    $("stText").value = this.st.str; $("stFont").value = this.st.font;
+    $("stTpls").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.id === this.st.tpl));
+    const T = LuchSculpt.TEMPLATES.find(x => x.id === this.st.tpl) || LuchSculpt.TEMPLATES[0];
+    knobs.stDepth.set(this.st.depth ?? T.depth ?? .45); knobs.stBevel.set(this.st.bevel ?? T.bevel ?? .35); knobs.stSize.set(this.st.size / 1.6);
+  },
+  thumbs() {
+    const key = this.st.str + "|" + this.st.font; if (key === this.thumbsFor) return; this.thumbsFor = key;
+    const spec = this.textSpec();
+    $("stTpls").querySelectorAll("button").forEach(b => {
+      const T = LuchSculpt.TEMPLATES.find(x => x.id === b.dataset.id);
+      const sc = LuchSculpt.studioScene(T.id, spec, {}); const st = addSculpt(sc, true); styles.delete(st.id);
+      const pr = makePreset(st, { palette: T.pal }); thumbFor("tpl:" + T.id + ":" + key, st, pr, b.querySelector("img"));
+    });
+  },
+};
+LuchSculpt.FONTS.forEach(([f, w, ru]) => { const o = document.createElement("option"); o.value = f; o.textContent = ru + " · " + f; $("stFont").appendChild(o); });
+LuchSculpt.TEMPLATES.forEach(T => {
+  const b = document.createElement("button"); b.type = "button"; b.className = "tpl"; b.dataset.id = T.id;
+  b.innerHTML = `<img alt=""><span></span><i></i>`; b.querySelector("span").textContent = T.name; b.querySelector("i").textContent = T.tag;
+  b.addEventListener("click", () => { Studio.st.tpl = T.id; Studio.st.depth = null; Studio.st.bevel = null; Studio.save(); Studio.paint(); Studio.build(); });
+  $("stTpls").appendChild(b);
+});
+["☉", "☽", "✶", "★", "ᚱ", "ᛟ", "♁", "⌘", "∞", "△", "◯", "✡", "♈︎", "ア", "Ѳ", "♥"].forEach(g => {
+  const b = document.createElement("button"); b.type = "button"; b.className = "glyph"; b.textContent = g; b.setAttribute("aria-label", "Вставить знак " + g);
+  b.addEventListener("click", () => { Studio.st.str = (Studio.st.str.length > 1 && Studio.st.str !== "ЛУЧ" ? Studio.st.str : "") + g; Studio.save(); Studio.paint(); Studio.rebuildSoon(); });
+  $("stGlyphs").appendChild(b);
+});
+$("stText").addEventListener("input", e => { Studio.st.str = e.target.value.slice(0, 24); Studio.save(); Studio.rebuildSoon(); });
+$("stFont").addEventListener("change", e => { Studio.st.font = e.target.value; Studio.save(); Studio.build(); Studio.thumbs(); });
+$("stVary").addEventListener("click", () => Studio.build(true));
+$("stMake").addEventListener("click", () => Studio.build());
+knob($("stKnobs"), { id: "stDepth", label: "Глубина", value: .45, onInput: v => { Studio.st.depth = v; Studio.save(); Studio.rebuildSoon(); } });
+knob($("stKnobs"), { id: "stBevel", label: "Скос", value: .35, onInput: v => { Studio.st.bevel = v; Studio.save(); Studio.rebuildSoon(); } });
+knob($("stKnobs"), { id: "stSize", label: "Размер", value: .62, fmt: v => Math.round(v * 160) + "%", onInput: v => { Studio.st.size = Math.max(.2, v * 1.6); Studio.save(); Studio.rebuildSoon(); } });
 
 /* ================= media: your images and video as layers ================= */
 const Media = {
@@ -778,12 +852,12 @@ $("chanceBtn").addEventListener("click", chance);
 /* ================= AI: director + forge ================= */
 let sample = null, aiMode = "pick", running = null;
 /* ================= sculptor ================= */
-const SCULPT_PARAMS = r => [{ name: "Скорость", def: .3 }, { name: "Реакция", def: .5 }, { name: "Дистанция", def: .35 }, { name: "Ракурс", def: 0 }, { name: "Режим 2D/3D", def: (r + .5) / 9 }];
+const SCULPT_PARAMS = (r, text) => [{ name: "Скорость", def: .3 }, { name: "Реакция", def: .5 }, { name: "Дистанция", def: text ? .08 : .35 }, { name: "Ракурс", def: 0 }, { name: "Режим 2D/3D", def: (r + .5) / 9 }];
 function addSculpt(sc, transient, id) {
   id = id || (transient ? "t_" : "u_") + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
-  const st = { id, name: sc.name, description: "Скульптура: " + describeScene(sc.root) + ". Режим: " + LuchSculpt.MODES[sc.render] + ".", tags: ["скульптура", "3D", "2D"], params: SCULPT_PARAMS(sc.render),
+  const st = { id, name: sc.name, description: "Скульптура: " + describeScene(sc.root) + ". Режим: " + LuchSculpt.MODES[sc.render] + ".", tags: ["скульптура", "3D", "2D"], params: SCULPT_PARAMS(sc.render, !!sc.text),
     palette: ["#020306", "#26324a", "#9fc0e6", "#ffffff"], post: { trail: .15, zoom: .5, twist: .5, bloom: .5, chroma: .15, scan: .1 }, glsl: LuchSculpt.glslScene(sc), scene: sc, transient: !!transient, builtin: false };
-  styles.set(id, st); return st;
+  styles.set(id, st); ensureText(st); return st;
 }
 function describeScene(n) {
   if (n.shape) return LuchSculpt.SHAPE_RU[n.shape];
@@ -1106,7 +1180,9 @@ $("exportTD").addEventListener("click", async () => {
   const s = active(); if (!s) return;
   if (s.style.id === "media") { toast("Медиа-слой в TouchDesigner не экспортируется"); return; }
   const sh = LuchSculpt.tdShader(s.style);
-  const zipped = LuchSculpt.zip([{ name: "luch_shader.glsl", data: sh }, { name: "build_luch.py", data: LuchSculpt.tdBuilder(sh, s.preset, s.preset.name) }, { name: "README.txt", data: LuchSculpt.tdReadme(s.preset.name) }]);
+  const files = [{ name: "luch_shader.glsl", data: sh }, { name: "build_luch.py", data: LuchSculpt.tdBuilder(sh, { ...s.preset, textInfo: s.style.textInfo }, s.preset.name) }, { name: "README.txt", data: LuchSculpt.tdReadme(s.preset.name) }];
+  if (s.style.tf) files.push({ name: "text_sdf.png", data: await LuchSculpt.sdfPNG(s.style.tf) });
+  const zipped = LuchSculpt.zip(files);
   if (s.preset.layers.length) log("В TouchDesigner уходит основной стиль. Слои фьюжна экспортируются по одному: сделай их основой и экспортируй отдельно.", "warn");
   if (!downloads) { toast("Сохранение файлов в этом окне недоступно"); return; }
   offer(zipped, `luch-td-${slug(s.preset.name)}.zip`);
@@ -1117,8 +1193,9 @@ $("export3D").addEventListener("click", () => {
   if (!downloads) { toast("Сохранение файлов в этом окне недоступно"); return; }
   toast("Строю сетку поверхности…");
   setTimeout(() => {
-    const fn = LuchSculpt.jsScene(st.scene, { bass: A.bass, mid: A.mid, high: A.high, level: A.level, beat: Clock.pulse }, t * (.15 + s.preset.params[0] * .9));
-    const m = LuchSculpt.mesh(fn, 104, 1.5);
+    ensureText(st);
+    const fn = LuchSculpt.jsScene(st.scene, { bass: A.bass, mid: A.mid, high: A.high, level: A.level, beat: Clock.pulse }, t * (.15 + s.preset.params[0] * .9), st.tf);
+    const m = LuchSculpt.mesh(fn, st.scene.text ? 170 : 104, 1.5);
     if (!m.tris.length) { toast("В кадре нет замкнутой формы для сетки"); return; }
     const name = slug(s.preset.name);
     const readme = `ЛУЧ-3000: скульптура «${s.preset.name}»\n\n${name}.stl  сетка для 3D-печати, ~60 мм, ось Z вверх. Перед печатью проверь в слайсере (Bambu Studio, Cura, PrusaSlicer) и при необходимости почини сетку.\n${name}.ply  облако точек поверхности для лазерной гравировки внутри стекла (3D crystal engraving). Мастерские обычно принимают STL, OBJ или облако точек.\n\nФорма снята в момент экспорта: с текущей фазой движения и реакцией на звук.\nТреугольников: ${m.tris.length / 3}, точек: ${m.verts.length / 3}.\n`;

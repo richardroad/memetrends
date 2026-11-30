@@ -6,13 +6,14 @@
  *   3) шейдер и скрипт сборки для TouchDesigner.
  */
 (function () {
-const SHAPES = ["sphere", "box", "torus", "octa", "capsule", "cylinder", "gyroid", "crystal", "ring"];
+const SHAPES = ["sphere", "box", "torus", "octa", "capsule", "cylinder", "gyroid", "crystal", "ring", "disc", "text"];
+const FONTS = [["Unbounded", "800", "Гротеск"], ["Russo One", "400", "Техно"], ["Rubik Mono One", "400", "Монолит"], ["Playfair Display", "900", "Антиква"], ["Ruslan Display", "400", "Старорусский"], ["Press Start 2P", "400", "Пиксель-8"], ["Pixelify Sans", "700", "Пиксель-мягкий"], ["Exo 2", "italic 900", "Курсив-спорт"]];
 const GROUPS = ["union", "smooth", "subtract", "intersect"];
 const MODS = ["twist", "bend", "repeat", "mirror", "kaleido", "wobble", "shell", "orbit", "pulse", "float"];
 const BANDS = ["none", "bass", "mid", "high", "level", "beat"];
 const MODES = ["Хром", "Стекло", "Неон", "Матовый", "Перламутр", "Мульт 2D", "Тушь 2D", "Контуры 2D", "Плакат 2D"];
 const BGS = ["void", "gradient", "grid", "stars"];
-const SHAPE_RU = { sphere: "сфера", box: "куб", torus: "тор", octa: "октаэдр", capsule: "капсула", cylinder: "цилиндр", gyroid: "гироид", crystal: "кристалл", ring: "кольцо" };
+const SHAPE_RU = { sphere: "сфера", box: "куб", torus: "тор", octa: "октаэдр", capsule: "капсула", cylinder: "цилиндр", gyroid: "гироид", crystal: "кристалл", ring: "кольцо", disc: "диск", text: "надпись" };
 const MOD_RU = { twist: "скрутка", bend: "изгиб", repeat: "бесконечный повтор", mirror: "зеркало", kaleido: "калейдоскоп", wobble: "дрожь", shell: "оболочка", orbit: "орбита", pulse: "пульс", float: "парение" };
 
 const num = (v, d = .5) => { v = +v; return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d; };
@@ -40,9 +41,11 @@ function clean(scene) {
     return null;
   };
   const root = node(scene && scene.root, 0);
+  const T = scene && scene.text;
   if (!root) return null;
   return {
     name: String(scene.name || "Скульптура").slice(0, 40), root,
+    text: T ? { str: String(T.str || "ЛУЧ").slice(0, 24) || "ЛУЧ", font: FONTS.some(x => x[0] === T.font) ? T.font : "Unbounded", depth: num(T.depth, .4), bevel: num(T.bevel, .3), asp: Math.max(.3, Math.min(14, +T.asp || 3)) } : null,
     render: Math.max(0, Math.min(8, Math.round(+scene.render || 0))),
     bg: BGS.includes(scene.bg) ? scene.bg : "void",
     orbit: num(scene.orbit, .4), tilt: num(scene.tilt, .45),
@@ -60,6 +63,12 @@ float sdGyroid(vec3 p, float s){ float r=length(p)-s; vec3 q=p*(6./s); float g=(
 float smin(float a, float b, float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
 mat2 r2(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
 `;
+const TEXT_LIB = `
+uniform sampler2D uText; uniform vec2 uTextInfo;
+float sdText2(vec2 q){ vec2 uv=vec2(q.x/uTextInfo.x+.5,q.y+.5); vec2 cl=clamp(uv,0.,1.);
+  float d=(texture(uText,cl).r-.5)*2.*uTextInfo.y; vec2 o=(uv-cl)*vec2(uTextInfo.x,1.); return d+length(o); }
+float sdText(vec3 p, float s, float depth, float bevel){ float d2=sdText2(p.xy/s)*s; vec2 w=vec2(d2+bevel,abs(p.z)-depth); return min(max(w.x,w.y),0.)+length(max(w,0.))-bevel; }
+`;
 const BAND_GL = { none: "0.", bass: "uBass", mid: "uMid", high: "uHigh", level: "uLevel", beat: "uBeat" };
 function glslScene(sc) {
   let id = 0; const lines = [];
@@ -73,6 +82,8 @@ function glslScene(sc) {
       sphere: `length(${q})-${s}`, box: `sdBox(${q},vec3(${s}*.8))-.02`, torus: `sdTorus(${q},vec2(${s},${s}*.32))`,
       octa: `sdOcta(${q},${s}*1.3)`, capsule: `sdCapsule(${q},${s}*.9,${s}*.4)`, cylinder: `sdCyl(${q},${s}*.8,${s}*.55)`,
       gyroid: `sdGyroid(${q},${s}*1.2)`, crystal: `sdOcta(${q}*vec3(1.,.45,1.),${s}*.9)*.6`, ring: `sdTorus(${q},vec2(${s}*1.1,${s}*.08))`,
+      disc: `sdCyl(${q}.xzy,${s}*.09,${s}*1.1)`,
+      text: sc.text ? `sdText(${q},min(${s},${f(2.1 / sc.text.asp)}),${f(.03 + sc.text.depth * .35)}*min(${s},${f(2.1 / sc.text.asp)}),${f(sc.text.bevel * .025)})` : `length(${q})-${s}`,
     }[n.shape];
     lines.push(`float ${d}=${S};`); return d;
   };
@@ -104,7 +115,8 @@ function glslScene(sc) {
   };
   const root = gen(sc.root, "p");
   const BG = { void: 0, gradient: 1, grid: 2, stars: 3 }[sc.bg];
-  return `${LIB}
+  const hasText = !!sc.text && JSON.stringify(sc.root).includes('"text"');
+  return `${LIB}${hasText ? TEXT_LIB : ""}
 float scene(vec3 p){ float t=uTime*(.15+P0*.9);
   ${lines.join("\n  ")}
   return ${root};
@@ -121,7 +133,7 @@ vec3 sBg(vec2 p){
 }
 vec3 render(vec2 p){
   float t=uTime*(.15+P0*.9);
-  float yaw=gYaw+t*${f(sc.orbit * .6)}+P3*6.2831;
+  float yaw=gYaw+${sc.text ? `sin(t*${f(.2 + sc.orbit * .8)})*.55` : `t*${f(sc.orbit * .6)}`}+P3*6.2831;
   float tilt=${f(sc.tilt * .9 - .2)};
   float dist=2.4+P2*3.;
   vec3 ro=vec3(sin(yaw)*cos(tilt),sin(tilt),cos(yaw)*cos(tilt))*dist;
@@ -156,7 +168,7 @@ vec3 render(vec2 p){
 }
 
 /* ---------------- JS distance function (for meshes) ---------------- */
-function jsScene(sc, audio, time) {
+function jsScene(sc, audio, time, tf) {
   const t = time, A = audio, band = b => ({ none: 0, bass: A.bass, mid: A.mid, high: A.high, level: A.level, beat: A.beat }[b] || 0);
   const P1 = .5;
   const rot = (a, b, ang) => { const c = Math.cos(ang), s = Math.sin(ang); return [a * c - b * s, a * s + b * c]; };
@@ -183,6 +195,13 @@ function jsScene(sc, audio, time) {
             const g = (Math.abs(Math.sin(qx) * Math.cos(qz) + Math.sin(qy) * Math.cos(qx) + Math.sin(qz) * Math.cos(qy)) - .25) / k / 1.8; return Math.max(g, r); }
           case "crystal": return sdOcta(x, y * .45, z, s * .9) * .6;
           case "ring": return sdTorus(x, y, z, s * 1.1, s * .08);
+          case "disc": { const dx = Math.hypot(x, y) - s * 1.1, dz = Math.abs(z) - s * .09; return Math.min(Math.max(dx, dz), 0) + Math.hypot(Math.max(dx, 0), Math.max(dz, 0)); }
+          case "text": {
+            if (!tf || !sc.text) return len(x, y, z) - s;
+            const ss = Math.min(s, 2.1 / sc.text.asp), depth = (.03 + sc.text.depth * .35) * ss, bev = sc.text.bevel * .025;
+            const d2 = textDist(tf, x / ss, y / ss) * ss, wx = d2 + bev, wz = Math.abs(z) - depth;
+            return Math.min(Math.max(wx, wz), 0) + Math.hypot(Math.max(wx, 0), Math.max(wz, 0)) - bev;
+          }
         }
         return 1;
       };
@@ -213,6 +232,100 @@ function jsScene(sc, audio, time) {
     };
   };
   return build(sc.root);
+}
+
+/* ---------------- text → signed distance field ---------------- */
+function edt1d(f, n, d, v, z) {
+  let k = 0; v[0] = 0; z[0] = -1e20; z[1] = 1e20;
+  for (let q = 1; q < n; q++) {
+    let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+    while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+    k++; v[k] = q; z[k] = s; z[k + 1] = 1e20;
+  }
+  k = 0; for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) * (q - v[k]) + f[v[k]]; }
+}
+function edt2d(grid, w, h) {
+  const n = Math.max(w, h), f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+  for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) f[y] = grid[y * w + x]; edt1d(f, h, d, v, z); for (let y = 0; y < h; y++) grid[y * w + x] = d[y]; }
+  for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) f[x] = grid[y * w + x]; edt1d(f, w, d, v, z); for (let x = 0; x < w; x++) grid[y * w + x] = Math.sqrt(d[x]); }
+}
+/** Render text with a font and turn it into a signed distance field. Units: canvas height = 1. */
+function textSDF(str, font) {
+  const F = FONTS.find(x => x[0] === font) || FONTS[0];
+  const H = 160, R = 26, fs = 112, pad = 24;
+  const cv = document.createElement("canvas"), cx = cv.getContext("2d");
+  const fontCss = `${F[1]} ${fs}px "${F[0]}", "IBM Plex Sans", sans-serif`;
+  cx.font = fontCss;
+  const W = Math.min(1800, Math.max(H, Math.ceil(cx.measureText(str).width) + pad * 2));
+  cv.width = W; cv.height = H;
+  cx.font = fontCss; cx.fillStyle = "#fff"; cx.textAlign = "center"; cx.textBaseline = "middle";
+  cx.fillText(str, W / 2, H / 2 + 4);
+  const a = cx.getImageData(0, 0, W, H).data, N = W * H;
+  const out = new Float64Array(N), inn = new Float64Array(N);
+  for (let i = 0; i < N; i++) { const on = a[i * 4 + 3] > 127; out[i] = on ? 0 : 1e20; inn[i] = on ? 1e20 : 0; }
+  edt2d(out, W, H); edt2d(inn, W, H);
+  const dist = new Float32Array(N), bytes = new Uint8Array(N);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, dpx = out[i] - inn[i], j = (H - 1 - y) * W + x;
+    dist[j] = dpx / H; bytes[j] = Math.max(0, Math.min(255, Math.round((.5 + Math.max(-.5, Math.min(.5, dpx / (2 * R)))) * 255)));
+  }
+  return { w: W, h: H, asp: W / H, range: R / H, dist, bytes };
+}
+function textDist(tf, qx, qy) {
+  const u = qx / tf.asp + .5, v = qy + .5, cu = Math.min(1, Math.max(0, u)), cv = Math.min(1, Math.max(0, v));
+  const fx = cu * (tf.w - 1), fy = cv * (tf.h - 1), x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(tf.w - 1, x0 + 1), y1 = Math.min(tf.h - 1, y0 + 1), tx = fx - x0, ty = fy - y0;
+  const D = tf.dist, w = tf.w;
+  const d = (D[y0 * w + x0] * (1 - tx) + D[y0 * w + x1] * tx) * (1 - ty) + (D[y1 * w + x0] * (1 - tx) + D[y1 * w + x1] * tx) * ty;
+  return d + Math.hypot((u - cu) * tf.asp, v - cv);
+}
+function sdfPNG(tf) {
+  const cv = document.createElement("canvas"); cv.width = tf.w; cv.height = tf.h; const cx = cv.getContext("2d"), im = cx.createImageData(tf.w, tf.h);
+  for (let y = 0; y < tf.h; y++) for (let x = 0; x < tf.w; x++) { const v = tf.bytes[(tf.h - 1 - y) * tf.w + x], o = (y * tf.w + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = v; im.data[o + 3] = 255; }
+  cx.putImageData(im, 0, 0); return new Promise(r => cv.toBlob(b => b.arrayBuffer().then(ab => r(new Uint8Array(ab))), "image/png"));
+}
+
+/* ---------------- 3D studio templates ---------------- */
+const TXT = (o = {}) => ({ shape: "text", size: .9, pos: [0, 0, 0], band: "bass", react: .3, ...o });
+const TEMPLATES = [
+  { id: "chrome", name: "Хромовое слово", tag: "3D", render: 0, bg: "void", orbit: .25, tilt: .5, pal: ["#020306", "#2a3340", "#a9bccf", "#ffffff"], root: () => ({ mod: "float", amt: .5, item: TXT() }) },
+  { id: "gold", name: "Золотой логотип", tag: "3D", render: 0, bg: "void", orbit: .2, tilt: .45, pal: ["#060402", "#4a3000", "#e0a526", "#fff4d0"], root: () => ({ mod: "float", amt: .4, item: TXT({ band: "bass", react: .45 }) }) },
+  { id: "neon", name: "Неоновая вывеска", tag: "3D", render: 2, bg: "stars", orbit: .15, tilt: .5, pal: ["#04000a", "#ff2a9d", "#00e5ff", "#fefefe"], depth: .2, root: () => TXT({ band: "beat", react: .3 }) },
+  { id: "glass", name: "Стеклянные буквы", tag: "3D", render: 1, bg: "gradient", orbit: .3, tilt: .5, pal: ["#020409", "#16324f", "#8fd3ff", "#f4fbff"], root: () => ({ mod: "float", amt: .4, item: TXT() }) },
+  { id: "ice", name: "Ледяная надпись", tag: "3D", render: 1, bg: "void", orbit: .2, tilt: .55, pal: ["#020409", "#1c2c44", "#9fc4e8", "#f4f9ff"], bevel: .7, root: () => ({ mod: "wobble", amt: .18, item: TXT() }) },
+  { id: "pearl", name: "Перламутр", tag: "3D", render: 4, bg: "void", orbit: .3, tilt: .5, pal: ["#05030a", "#3c2a6b", "#c0a7ff", "#fff1fb"], bevel: .8, root: () => TXT() },
+  { id: "melt", name: "Плавленый металл", tag: "3D", render: 0, bg: "void", orbit: .2, tilt: .45, pal: ["#030406", "#3a2f26", "#d6b48a", "#fffaf0"], root: () => ({ group: "smooth", k: .6, items: [TXT(), { shape: "sphere", size: .3, pos: [.75, .25, .1], band: "bass", react: .8 }, { shape: "sphere", size: .22, pos: [-.7, -.2, -.1], band: "mid", react: .8 }] }) },
+  { id: "twist", name: "Скрученное слово", tag: "3D", render: 0, bg: "void", orbit: .3, tilt: .5, pal: ["#020306", "#26324a", "#9fc0e6", "#ffffff"], root: () => ({ mod: "twist", amt: .45, item: TXT() }) },
+  { id: "wave", name: "Волна", tag: "3D", render: 4, bg: "gradient", orbit: .2, tilt: .5, pal: ["#020208", "#0b3a5c", "#3dffb0", "#e6fff6"], root: () => ({ mod: "bend", amt: .35, item: { mod: "wobble", amt: .35, item: TXT() } }) },
+  { id: "pulse", name: "Пульс", tag: "3D", render: 0, bg: "void", orbit: .2, tilt: .5, pal: ["#060000", "#5a0008", "#e0102c", "#ffd6dc"], root: () => ({ mod: "pulse", amt: .9, item: TXT() }) },
+  { id: "float", name: "Парящие буквы", tag: "3D", render: 3, bg: "gradient", orbit: .35, tilt: .45, pal: ["#05060f", "#2b3a7a", "#e8a33d", "#fff6e0"], root: () => ({ mod: "float", amt: .9, item: TXT({ spin: .25 }) }) },
+  { id: "orbit", name: "Слово на орбите", tag: "3D", render: 0, bg: "stars", orbit: .25, tilt: .55, pal: ["#000006", "#1b3a6b", "#9bd1ff", "#ffffff"], root: () => ({ group: "union", items: [TXT({ size: .5 }), { shape: "ring", size: .95, tilt: .5, spin: .35, band: "high", react: .4 }] }) },
+  { id: "rings", name: "Знак в кольцах", tag: "3D", render: 4, bg: "void", orbit: .2, tilt: .5, pal: ["#040208", "#4b1d6b", "#e8a33d", "#fff6e0"], root: () => ({ group: "union", items: [TXT({ size: .55 }), { shape: "ring", size: .75, tilt: .3, spin: .5, band: "bass", react: .3 }, { shape: "ring", size: .9, tilt: .7, spin: .25, band: "mid", react: .3 }] }) },
+  { id: "torus", name: "Тор-логотип", tag: "3D", render: 4, bg: "void", orbit: .3, tilt: .5, pal: ["#020306", "#2a1a4a", "#ff8fd0", "#fff0fa"], root: () => ({ group: "smooth", k: .3, items: [TXT({ size: .5 }), { shape: "torus", size: .7, tilt: .5, spin: .3, band: "bass", react: .4 }] }) },
+  { id: "medal", name: "Медаль", tag: "3D", render: 0, bg: "void", orbit: .2, tilt: .5, pal: ["#060402", "#4a3000", "#e0a526", "#fff4d0"], depth: .25, root: () => ({ group: "union", items: [{ shape: "disc", size: .62, band: "none", react: 0 }, TXT({ size: .42, pos: [0, 0, .07] })] }) },
+  { id: "engrave", name: "Гравировка", tag: "3D", render: 3, bg: "void", orbit: .2, tilt: .45, pal: ["#050505", "#2b2b2b", "#9a948a", "#f0e9dc"], depth: .5, root: () => ({ group: "subtract", items: [{ shape: "disc", size: .62, band: "none", react: 0 }, TXT({ size: .42, pos: [0, 0, .09], react: 0 })] }) },
+  { id: "monolith", name: "Монолит", tag: "3D", render: 3, bg: "gradient", orbit: .15, tilt: .4, pal: ["#06070a", "#3a3d45", "#a9a39a", "#f2eee6"], depth: .9, root: () => ({ group: "union", items: [TXT({ pos: [0, .12, 0] }), { shape: "box", size: .3, pos: [0, -.62, 0], band: "none", react: 0 }] }) },
+  { id: "crystal", name: "Гироскоп", tag: "3D", render: 0, bg: "void", orbit: .25, tilt: .5, pal: ["#020409", "#16324f", "#8fd3ff", "#f4fbff"], root: () => ({ group: "union", items: [TXT({ size: .55 }), { shape: "ring", size: .95, tilt: .25, spin: .5, band: "bass", react: .3 }, { shape: "ring", size: 1, tilt: .5, spin: .3, band: "mid", react: .3 }, { shape: "ring", size: 1.05, tilt: .75, spin: .4, band: "high", react: .3 }] }) },
+  { id: "shell", name: "Полые буквы", tag: "3D", render: 1, bg: "gradient", orbit: .3, tilt: .5, pal: ["#05030a", "#1f4fd1", "#7fe3ff", "#ffffff"], root: () => ({ mod: "shell", amt: .3, item: TXT() }) },
+  { id: "chorus", name: "Хоровод", tag: "3D", render: 0, bg: "void", orbit: .35, tilt: .6, pal: ["#020306", "#26324a", "#9fc0e6", "#ffffff"], root: () => ({ mod: "kaleido", amt: .25, item: TXT({ size: .5, pos: [0, 0, .95] }) }) },
+  { id: "mirror", name: "Зеркальный знак", tag: "3D", render: 4, bg: "void", orbit: .25, tilt: .5, pal: ["#020208", "#7a0a1f", "#1f4fd1", "#ffd86b"], root: () => ({ mod: "mirror", amt: .5, item: TXT({ size: .38, pos: [.45, 0, .45] }) }) },
+  { id: "field", name: "Бесконечное слово", tag: "3D", render: 2, bg: "void", orbit: .3, tilt: .5, pal: ["#000308", "#00553a", "#3dffb0", "#e6d0ff"], root: () => ({ mod: "repeat", amt: .45, item: TXT({ size: .55 }) }) },
+  { id: "retro", name: "Ретро-горизонт", tag: "3D", render: 0, bg: "grid", orbit: .1, tilt: .35, pal: ["#0b0221", "#7b2cbf", "#ff71ce", "#01cdfe"], root: () => ({ mod: "float", amt: .5, item: TXT() }) },
+  { id: "toon", name: "Мульт", tag: "2D", render: 5, bg: "void", orbit: .3, tilt: .5, pal: ["#050505", "#ff1f5a", "#00b4d8", "#ffe600"], root: () => ({ mod: "float", amt: .6, item: TXT() }) },
+  { id: "ink", name: "Тушь", tag: "2D", render: 6, bg: "void", orbit: .2, tilt: .5, pal: ["#020202", "#262626", "#9a948a", "#f0e9dc"], root: () => ({ mod: "wobble", amt: .2, item: TXT() }) },
+  { id: "contour", name: "Контурная голограмма", tag: "2D", render: 7, bg: "void", orbit: .3, tilt: .5, pal: ["#000308", "#003a4a", "#36d7ff", "#e6fbff"], root: () => ({ mod: "float", amt: .5, item: TXT() }) },
+  { id: "poster", name: "Плакат", tag: "2D", render: 8, bg: "gradient", orbit: .15, tilt: .45, pal: ["#0b0907", "#a3121b", "#d8cdb3", "#fffaf0"], root: () => TXT() },
+  { id: "toonring", name: "Мульт-орбита", tag: "2D", render: 5, bg: "stars", orbit: .3, tilt: .55, pal: ["#04000a", "#7b2cbf", "#ff71ce", "#fefefe"], root: () => ({ group: "union", items: [TXT({ size: .5 }), { shape: "ring", size: .95, tilt: .5, spin: .35, band: "high", react: .4 }] }) },
+  { id: "glitchk", name: "Контур-калейдоскоп", tag: "2D", render: 7, bg: "void", orbit: .3, tilt: .6, pal: ["#020005", "#3c0f6e", "#c04dff", "#ffe6ff"], root: () => ({ mod: "kaleido", amt: .45, item: TXT({ size: .5, pos: [0, 0, .9] }) }) },
+  { id: "inkmedal", name: "Печать тушью", tag: "2D", render: 6, bg: "void", orbit: .15, tilt: .45, pal: ["#020202", "#262626", "#b3261e", "#f0e9dc"], depth: .3, root: () => ({ group: "union", items: [{ shape: "disc", size: .62, band: "none", react: 0 }, TXT({ size: .42, pos: [0, 0, .07] })] }) },
+];
+/** Build a studio scene from a template and the text settings. */
+function studioScene(tplId, text, opt = {}) {
+  const T = TEMPLATES.find(x => x.id === tplId) || TEMPLATES[0];
+  const root = T.root();
+  const scale = n => { if (n.shape === "text") n.size = Math.max(.05, Math.min(1, n.size * (opt.size ?? 1))); (n.items || []).forEach(scale); if (n.item) scale(n.item); };
+  scale(root);
+  return clean({ name: (text.str || "ЛУЧ") + " · " + T.name, root, render: T.render, bg: T.bg, orbit: T.orbit, tilt: T.tilt,
+    text: { str: text.str, font: text.font, depth: opt.depth ?? T.depth ?? .45, bevel: opt.bevel ?? T.bevel ?? .35, asp: text.asp } });
 }
 
 /* ---------------- surface nets mesher ---------------- */
@@ -339,14 +452,14 @@ void main(){
   fragColor=TDOutputSwizzle(vec4(clamp(c,0.,4.),1.));
 }`;
 function tdShader(style) {
-  const body = style.glsl.replace(/uPal\[(\d)\]/g, "uPal$1");
+  const body = style.glsl.replace(/uPal\[(\d)\]/g, "uPal$1").replace("uniform sampler2D uText; uniform vec2 uTextInfo;", "uniform vec2 uTextInfo;\n#define uText sTD2DInputs[3]");
   return TD_HEAD + "\n// стиль: " + style.name + "\n" + body + "\n" + TD_MAIN;
 }
 function tdBuilder(shader, preset, name) {
   const pal = preset.palette.map(h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255].map(v => +v.toFixed(4)); });
   const P = preset.params.map(v => +(+v).toFixed(4));
   const uni = [["uTime", ["absTime.seconds"]], ["uPa", P.slice(0, 4)], ["uPb", P.slice(4, 8)], ["uPal0", pal[0]], ["uPal1", pal[1]], ["uPal2", pal[2]], ["uPal3", pal[3]],
-    ["uXf", [1, 0, 0]], ["uGain", [1.5]], ["uHolo", [0]], ["uSeed", [preset.seed || 0]]];
+    ["uXf", [1, 0, 0]], ["uGain", [1.5]], ["uHolo", [0]], ["uSeed", [preset.seed || 0]], ["uTextInfo", preset.textInfo || [1, .15]]];
   return `# ЛУЧ-3000 → TouchDesigner: сборка сети «${name}».
 # Запуск: в TouchDesigner открой Textport (Alt+T или Dialogs → Textport and DATs), вставь весь этот текст, нажми Enter.
 # Скрипт создаёт в /project1: вход звука, спектр, текстуры спектра и волны, GLSL TOP с шейдером, обратную связь и выход.
@@ -418,6 +531,11 @@ for i, (uname, vals) in enumerate(UNIFORMS):
         break
     if not ok:
         print('ЛУЧ: не нашёл слот uniform для', uname, '- задай вручную на вкладке Vectors')
+if 'sTD2DInputs[3]' in SHADER:
+    txt = mk(moviefileinTOP, 'luch_text', 400, 400)
+    setp(txt, 'file', 'text_sdf.png')
+    g.inputConnectors[3].connect(txt)
+    print('ЛУЧ: надпись берётся из text_sdf.png. Положи файл рядом с проектом .toe или укажи путь в luch_text → File.')
 out = mk(nullTOP, 'luch_out', 850, 50)
 out.inputConnectors[0].connect(g)
 print('ЛУЧ-3000: сеть «${name}» собрана. Смотри luch_out. Громкость спектра: uniform uGain. Голограмма-пирамида: uHolo = 1.')
@@ -458,5 +576,5 @@ function tdReadme(name) {
 `;
 }
 
-window.LuchSculpt = { SHAPES, GROUPS, MODS, BANDS, MODES, BGS, SHAPE_RU, MOD_RU, clean, glslScene, jsScene, mesh, toSTL, toPLY, zip, tdShader, tdBuilder, tdReadme };
+window.LuchSculpt = { SHAPES, GROUPS, MODS, BANDS, MODES, BGS, SHAPE_RU, MOD_RU, FONTS, TEMPLATES, clean, glslScene, jsScene, mesh, toSTL, toPLY, zip, tdShader, tdBuilder, tdReadme, textSDF, studioScene, sdfPNG };
 })();

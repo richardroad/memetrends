@@ -2,7 +2,7 @@
 <link rel="artifact-thumbnail" href="thumb.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jura:wght@500;600;700&family=Exo+2:ital,wght@0,600;0,700;1,600;1,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=VT323&family=Press+Start+2P&family=Pixelify+Sans:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jura:wght@500;600;700&family=Exo+2:ital,wght@0,600;0,700;1,600;1,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=VT323&family=Press+Start+2P&family=Pixelify+Sans:wght@500;700&family=Unbounded:wght@800&family=Russo+One&family=Rubik+Mono+One&family=Playfair+Display:wght@900&family=Ruslan+Display&family=Exo+2:ital,wght@1,900&display=swap">
 <style>
 /* Layout: the screen is a starship viewport. Status bar on top, query/modulation console left, library right,
    instrument deck along the bottom; the centre stays open glass with reticle corners over the live render.
@@ -101,7 +101,7 @@ body.scene .hull > * { pointer-events: none; }
 .ph i { font-style: normal; font-family: var(--f-mono); font-size: 10px; color: var(--ink-faint); }
 .ph.sub { border-top: 1px solid var(--edge); margin-top: 4px; }
 .ptabs { display: flex; gap: 2px; }
-.ptabs button { font-family: var(--f-display); font-weight: 700; font-size: 11px; letter-spacing: .1em; background: transparent; border: 0; color: var(--ink-faint); cursor: pointer; padding: 2px 6px; text-transform: uppercase; }
+.ptabs button { font-family: var(--f-display); font-weight: 700; font-size: 10.5px; letter-spacing: .06em; background: transparent; border: 0; color: var(--ink-faint); cursor: pointer; padding: 2px 6px; text-transform: uppercase; }
 .ptabs button[aria-selected="true"] { color: var(--ink); text-shadow: 0 0 8px color-mix(in srgb, var(--phos) 50%, transparent); }
 .pbody { padding: 12px 16px 14px; display: grid; gap: 10px; }
 .sublabel { font-family: var(--f-display); font-weight: 700; font-size: 10.5px; letter-spacing: .2em; color: var(--ink-dim); border-top: 1px solid var(--edge); padding-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -163,6 +163,16 @@ body.scene .hull > * { pointer-events: none; }
 .mlist { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .mthumb { height: 42px; border: 0; padding: 0; border-radius: 6px; overflow: hidden; cursor: pointer; background: #000; color: var(--ink-dim); font-family: var(--f-mono); font-size: 9px; box-shadow: inset 0 0 0 1px var(--edge); }
 .mthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sttext { width: 100%; border: 0; background: transparent; color: var(--ink); font-family: var(--f-display); font-weight: 700; font-size: 18px; letter-spacing: .06em; padding: 10px 12px 10px 26px; outline: none; caret-color: var(--phos); }
+.glyphs { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.glyph { height: 30px; border: 0; border-radius: 6px; cursor: pointer; background: rgba(0,0,0,.4); color: var(--ink); font-size: 16px; box-shadow: inset 0 0 0 1px var(--edge); font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols", "IBM Plex Sans", sans-serif; }
+.glyph:hover { box-shadow: inset 0 0 0 1px var(--phos); }
+.tpls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.tpl { position: relative; border: 0; padding: 0; height: 62px; border-radius: 8px; overflow: hidden; cursor: pointer; background: #000; color: #fff; text-align: left; box-shadow: inset 0 0 0 1px var(--edge); }
+.tpl img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .9; }
+.tpl span { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 6px 4px; background: linear-gradient(transparent, rgba(0,0,0,.85)); font-family: var(--f-display); font-weight: 700; font-size: 10px; letter-spacing: .03em; }
+.tpl i { position: absolute; top: 4px; right: 4px; font-style: normal; font-family: var(--f-mono); font-size: 8.5px; padding: 1px 4px; border-radius: 3px; background: var(--amber); color: #1a0d00; }
+.tpl[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--phos), 0 0 12px color-mix(in srgb, var(--phos) 35%, transparent); }
 .chip .bar-fill { position: absolute; left: 0; bottom: 0; height: 2px; width: calc(var(--v, 0) * 100%); background: var(--mod); box-shadow: 0 0 6px var(--mod); }
 .chip i { font-style: normal; font-family: var(--f-seg); font-size: 15px; color: var(--mod); }
 .chip[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--mod), 0 0 12px color-mix(in srgb, var(--mod) 40%, transparent); color: var(--mod); animation: blink 1s steps(2) infinite; }
@@ -325,7 +335,7 @@ body.scene .scene-hint { opacity: 1; }
 
   <section class="panel query" aria-label="Запрос и модуляция">
     <div class="scan-glass"></div>
-    <div class="ph"><div class="ptabs" role="tablist"><button role="tab" id="ptQuery" aria-selected="true" type="button">Запрос</button><button role="tab" id="ptMod" aria-selected="false" type="button">Модуляция</button><button role="tab" id="ptLayers" aria-selected="false" type="button">Слои</button><button role="tab" id="ptEpoch" aria-selected="false" type="button">Эпоха</button></div></div>
+    <div class="ph"><div class="ptabs" role="tablist"><button role="tab" id="ptQuery" aria-selected="true" type="button">Запрос</button><button role="tab" id="ptMod" aria-selected="false" type="button">Модуляция</button><button role="tab" id="ptLayers" aria-selected="false" type="button">Слои</button><button role="tab" id="ptStudio" aria-selected="false" type="button">3D</button><button role="tab" id="ptEpoch" aria-selected="false" type="button">Эпоха</button></div></div>
 
     <div class="qscroll" id="paneQuery">
       <div class="pbody">
@@ -355,6 +365,20 @@ body.scene .scene-hint { opacity: 1; }
         <div class="sublabel">СВЯЗИ <b id="routeCount" class="hint">0</b></div>
         <div class="routes" id="routes"></div>
         <p class="hint" id="routeHint">Связи принадлежат пресету и сохраняются вместе с ним. ИИ-режиссёр тоже их предлагает.</p>
+      </div>
+    </div>
+
+    <div class="qscroll" id="paneStudio" hidden>
+      <div class="pbody">
+        <p class="mode-note">3D-студия: слово, имя, надпись или знак становятся объёмным объектом. Выбери шаблон, потом меняй глубину, скос, размер и режим 2D/3D на пульте.</p>
+        <div class="term"><input type="text" id="stText" class="sttext" maxlength="24" aria-label="Надпись" placeholder="ЛУЧ"></div>
+        <div class="glyphs" id="stGlyphs"></div>
+        <div class="row"><select class="sel wide" id="stFont" aria-label="Шрифт"></select></div>
+        <div class="knobs" id="stKnobs"></div>
+        <div class="row"><button class="aqua primary small" id="stMake" type="button">Собрать</button><button class="aqua small" id="stVary" type="button">Вариация</button></div>
+        <div class="sublabel">ШАБЛОНЫ <span class="hint">30</span></div>
+        <div class="tpls" id="stTpls"></div>
+        <p class="hint">Готовую надпись можно сохранить в пресеты, вывести голограммой, отправить в TouchDesigner или выгрузить 3D-моделью для печати через «Материя».</p>
       </div>
     </div>
 

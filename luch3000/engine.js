@@ -346,6 +346,7 @@ class Engine {
     if (u.uAudio) this._bind(0, this.audioTex, u.uAudio);
     if (u.uPrev) this._bind(1, prevTex, u.uPrev);
     if (u.uMedia) { this._bind(2, this.mediaTex, u.uMedia); gl.uniform1f(u.uMediaAsp, this.mediaAsp); }
+    if (u.uText) { this._bind(3, preset.textTex || this.mediaTex, u.uText); const ti = preset.textInfo || [1, .15]; gl.uniform2f(u.uTextInfo, ti[0], ti[1]); }
     const xf = preset.xf || {}; gl.uniform3f(u.uXf, xf.zoom ?? 1, xf.spin ?? 0, 0); gl.uniform1f(u.uHolo, this.holo === 1 && !this._thumbing ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -382,6 +383,11 @@ class Engine {
       const t = cur; cur = other; other = t;
     }
     return cur.tex;
+  }
+  /** Upload a text distance field (Uint8 luminance) and return the texture. */
+  textTexture(tf, old) {
+    const gl = this.gl, tex = old || gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, tf.w, tf.h, 0, gl.RED, gl.UNSIGNED_BYTE, tf.bytes); this._params(gl.TEXTURE_2D); return tex;
   }
   setMedia(el, w, h) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.mediaTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); if (w && h) this.mediaAsp = w / h; }
   setGlyphs(canvas) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.glyphTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas); }
