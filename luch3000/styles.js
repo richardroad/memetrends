@@ -458,6 +458,99 @@ vec3 render(vec2 p){
   vec2 g=p*60.; c+=ramp(1.)*step(.97,hash(floor(g)))*smoothstep(.2,0.,length(fract(g)-.5))*(.3+uHigh);
   return c*(.65+P2*.7);
 }`
+},
+{
+  id: "chrome",
+  name: "Жидкая платина",
+  description: "Объёмные капли жидкого металла сливаются и расходятся в 3D, отражают палитру как студийный свет; спектр раздувает капли, верх даёт блики.",
+  tags: ["3D", "металл", "хром", "жидкость", "платина", "объём", "Y2K"],
+  params: [{ name: "Скорость", def: .35 }, { name: "Размах", def: .45 }, { name: "Раздувание", def: .6 }, { name: "Слияние", def: .5 }],
+  palette: ["#030406", "#2a3340", "#9fb3c8", "#ffffff"],
+  post: { trail: .1, zoom: .5, twist: .5, bloom: .5, chroma: .15, scan: .1 },
+  glsl: `
+float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
+float map(vec3 p){
+  float t=uTime*(.2+P0*.8); float d=1e3;
+  for(int i=0;i<5;i++){ float fi=float(i);
+    vec3 c=vec3(sin(t*.7+fi*1.7),cos(t*.9+fi*2.3),sin(t*.5+fi*1.1)*.6)*(.35+P1*.35);
+    float r=.2+spec(fi*.18+.04)*.2*P2+uBass*.05;
+    d=smin(d,length(p-c)-r,.22+P3*.25); }
+  return d;
 }
-
+vec3 render(vec2 p){
+  vec3 ro=vec3(0.,0.,2.4), rd=normalize(vec3(p,-1.5));
+  float t=0., hit=0.;
+  for(int i=0;i<64;i++){ float d=map(ro+rd*t); if(d<.002){ hit=1.; break; } t+=d; if(t>6.) break; }
+  vec3 col=uPal[0]*(1.-length(p)*.8);
+  if(hit>.5){
+    vec3 pos=ro+rd*t; vec2 e=vec2(.002,0.);
+    vec3 n=normalize(vec3(map(pos+e.xyy)-map(pos-e.xyy),map(pos+e.yxy)-map(pos-e.yxy),map(pos+e.yyx)-map(pos-e.yyx)));
+    vec3 r=reflect(rd,n);
+    float band=smoothstep(.55,.95,r.y)+smoothstep(.85,.99,abs(r.x))*.6;
+    vec3 env=ramp(.45+.5*r.y)*.75+ramp(1.)*band*1.1+cyc(atan(r.z,r.x)*.16+uTime*.03)*.12;
+    float fres=pow(1.-max(dot(n,-rd),0.),3.);
+    col=env*(.5+fres*.9)+ramp(1.)*pow(max(dot(r,normalize(vec3(.4,.8,.6))),0.),40.)*(1.+uHigh*2.);
+  }
+  return col;
+}`
+},
+{
+  id: "crystal",
+  name: "Кристалл",
+  description: "Объёмный ледяной кристалл из сложенных октаэдров медленно вращается в 3D, грани ловят свет, края расщепляются в спектр, бас дробит структуру.",
+  tags: ["3D", "кристалл", "лёд", "иней", "грани", "объём", "фрактал"],
+  params: [{ name: "Скорость", def: .3 }, { name: "Дробление", def: .45 }, { name: "Сияние", def: .55 }, { name: "Спектр граней", def: .5 }],
+  palette: ["#020409", "#16324f", "#8fd3ff", "#f4fbff"],
+  post: { trail: .2, zoom: .5, twist: .5, bloom: .6, chroma: .25, scan: .1 },
+  glsl: `
+float sdOct(vec3 p,float s){ p=abs(p); return (p.x+p.y+p.z-s)*.57735027; }
+mat3 rY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,s, 0.,1.,0., -s,0.,c); }
+mat3 rX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,-s, 0.,s,c); }
+float map(vec3 p){
+  float t=uTime*(.15+P0*.6);
+  p=rY(t)*rX(t*.6)*p;
+  float d=sdOct(p,.62+uBass*.05);
+  float k=.18+P1*.22+uBass*.05*P1;
+  for(int i=0;i<3;i++){ p=abs(p)-vec3(k); p.xy*=mat2(cos(.6),-sin(.6),sin(.6),cos(.6)); d=min(d,sdOct(p,.28-float(i)*.06)); }
+  return d;
+}
+vec3 render(vec2 p){
+  vec3 ro=vec3(0.,0.,2.6), rd=normalize(vec3(p,-1.6));
+  float t=0., hit=0., glow=0.;
+  for(int i=0;i<64;i++){ float d=map(ro+rd*t); glow+=.012/(.02+abs(d)); if(d<.002){ hit=1.; break; } t+=d*.9; if(t>6.) break; }
+  vec3 col=uPal[0]+ramp(.6)*glow*.03*(.4+P2);
+  if(hit>.5){
+    vec3 pos=ro+rd*t; vec2 e=vec2(.002,0.);
+    vec3 n=normalize(vec3(map(pos+e.xyy)-map(pos-e.xyy),map(pos+e.yxy)-map(pos-e.yxy),map(pos+e.yyx)-map(pos-e.yyx)));
+    float fres=pow(1.-max(dot(n,-rd),0.),2.5);
+    float dif=max(dot(n,normalize(vec3(.5,.8,.4))),0.);
+    vec3 disp=.5+.5*cos(6.2831*(dot(n,rd)*2.+vec3(0.,.33,.67)));
+    col=ramp(.3+dif*.5)*.7+ramp(1.)*fres*(.8+uHigh)+disp*fres*P3*.6+ramp(.9)*pow(dif,30.);
+  }
+  return col;
+}`
+}
+,
+{
+  id: "media",
+  name: "Медиа",
+  hidden: true,
+  description: "Твоя картинка или видео (например, сгенерированные): дрейфует, реагирует яркостью на бас; используется как слой фьюжна.",
+  tags: ["медиа", "фото", "видео", "генерация"],
+  params: [{ name: "Контраст", def: .5 }, { name: "Насыщенность", def: .5 }, { name: "Дрейф", def: .4 }, { name: "Реакция", def: .4 }],
+  palette: ["#000000", "#333333", "#999999", "#ffffff"],
+  post: { trail: .1, zoom: .5, twist: .5, bloom: .4, chroma: .1, scan: .1 },
+  glsl: `
+uniform sampler2D uMedia; uniform float uMediaAsp;
+vec3 render(vec2 p){
+  float asp=uRes.x/uRes.y; float t=uTime*(.03+P2*.12);
+  vec2 q=p*(1.-.05*P2*sin(t))+vec2(sin(t*.7),cos(t*.5))*.03*P2;
+  float s=max(asp/uMediaAsp,1.);
+  vec3 c=texture(uMedia,vec2(q.x/(uMediaAsp*s),q.y/s)+.5).rgb;
+  float l=dot(c,vec3(.299,.587,.114));
+  c=mix(vec3(l),c,.2+P1*1.6);
+  c=(c-.5)*(.5+P0*1.3)+.5;
+  return max(c,0.)*(.75+uBass*.7*P3);
+}`
+}
 ];

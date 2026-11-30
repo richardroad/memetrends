@@ -98,7 +98,7 @@ body.scene .hull > * { pointer-events: none; }
 .ph i { font-style: normal; font-family: var(--f-mono); font-size: 10px; color: var(--ink-faint); }
 .ph.sub { border-top: 1px solid var(--edge); margin-top: 4px; }
 .ptabs { display: flex; gap: 2px; }
-.ptabs button { font-family: var(--f-display); font-weight: 700; font-size: 11.5px; letter-spacing: .2em; background: transparent; border: 0; color: var(--ink-faint); cursor: pointer; padding: 2px 6px; text-transform: uppercase; }
+.ptabs button { font-family: var(--f-display); font-weight: 700; font-size: 11px; letter-spacing: .1em; background: transparent; border: 0; color: var(--ink-faint); cursor: pointer; padding: 2px 6px; text-transform: uppercase; }
 .ptabs button[aria-selected="true"] { color: var(--ink); text-shadow: 0 0 8px color-mix(in srgb, var(--phos) 50%, transparent); }
 .pbody { padding: 12px 16px 14px; display: grid; gap: 10px; }
 .sublabel { font-family: var(--f-display); font-weight: 700; font-size: 10.5px; letter-spacing: .2em; color: var(--ink-dim); border-top: 1px solid var(--edge); padding-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -152,6 +152,14 @@ body.scene .hull > * { pointer-events: none; }
 .chip.era { display: grid; gap: 1px; justify-content: start; }
 .chip.era small { font-family: var(--f-mono); font-weight: 400; font-size: 9px; letter-spacing: 0; color: var(--ink-faint); }
 .chip.era[aria-pressed="true"] { animation: none; box-shadow: inset 0 0 0 1px var(--phos), 0 0 10px color-mix(in srgb, var(--phos) 30%, transparent); color: var(--phos); }
+.sel.wide { width: 100%; max-width: none; padding: 6px; font-size: 11.5px; }
+.layerbox { display: grid; gap: 8px; }
+.ops { display: flex; flex-wrap: wrap; gap: 4px; }
+.ops button { font-family: var(--f-display); font-weight: 700; font-size: 10px; letter-spacing: .04em; padding: 4px 7px; border-radius: 6px; border: 0; cursor: pointer; color: var(--ink-dim); background: rgba(0,0,0,.4); box-shadow: inset 0 0 0 1px var(--edge); }
+.ops button[aria-pressed="true"] { color: var(--phos); box-shadow: inset 0 0 0 1px var(--phos), 0 0 8px color-mix(in srgb, var(--phos) 30%, transparent); }
+.mlist { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.mthumb { height: 42px; border: 0; padding: 0; border-radius: 6px; overflow: hidden; cursor: pointer; background: #000; color: var(--ink-dim); font-family: var(--f-mono); font-size: 9px; box-shadow: inset 0 0 0 1px var(--edge); }
+.mthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .chip .bar-fill { position: absolute; left: 0; bottom: 0; height: 2px; width: calc(var(--v, 0) * 100%); background: var(--mod); box-shadow: 0 0 6px var(--mod); }
 .chip i { font-style: normal; font-family: var(--f-seg); font-size: 15px; color: var(--mod); }
 .chip[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--mod), 0 0 12px color-mix(in srgb, var(--mod) 40%, transparent); color: var(--mod); animation: blink 1s steps(2) infinite; }
@@ -199,7 +207,7 @@ body.scene .hull > * { pointer-events: none; }
 .empty { grid-column: 1 / -1; font-size: 11.5px; color: var(--ink-dim); line-height: 1.55; padding: 8px 2px; }
 
 /* ---------- deck ---------- */
-.deck { grid-area: deck; display: flex; gap: 10px; overflow-x: auto; min-width: 0; padding-bottom: 2px; }
+.deck { grid-area: deck; display: flex; gap: 6px; overflow-x: auto; min-width: 0; padding-bottom: 2px; }
 .module { border-radius: max(12px, var(--radius)); padding: 9px 10px 10px; display: flex; flex-direction: column; gap: 6px; flex: none; }
 .module.grow { flex: 1 1 auto; min-width: 170px; }
 .mh { font-family: var(--f-display); font-weight: 700; font-size: 10.5px; letter-spacing: .2em; color: var(--ink-dim); display: flex; gap: 8px; white-space: nowrap; overflow: hidden; align-items: center; }
@@ -225,8 +233,8 @@ body.midilearn .knob, body.midilearn .pad { outline: 1px dashed color-mix(in srg
 .swatch { width: 34px; height: 34px; border-radius: 8px; overflow: hidden; position: relative; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), 0 0 10px rgba(0,0,0,.6); }
 .swatch input { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); border: 0; padding: 0; cursor: pointer; background: none; }
 .swatch::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255,255,255,.35), transparent 45%); }
-#scope { width: 176px; height: 46px; display: block; border-radius: 8px; background: rgba(0,8,4,.8); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 18%, transparent); }
-.src { font-family: var(--f-mono); font-size: 10px; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 176px; }
+#scope { width: 150px; height: 46px; display: block; border-radius: 8px; background: rgba(0,8,4,.8); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 18%, transparent); }
+.src { font-family: var(--f-mono); font-size: 10px; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
 .bpmrow { display: flex; align-items: baseline; gap: 8px; }
 .bpmrow .seg { font-size: 34px; min-width: 3ch; }
 .bpmrow small { font-family: var(--f-mono); font-size: 9.5px; color: var(--ink-dim); letter-spacing: .08em; }
@@ -248,7 +256,7 @@ body.midilearn .knob, body.midilearn .pad { outline: 1px dashed color-mix(in srg
 .fader::-moz-range-thumb { width: 14px; height: 24px; border-radius: 3px; background: var(--knob-mid); border: 0; }
 .fader:disabled { opacity: .35; }
 .master-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-select.sel { font-family: var(--f-mono); font-size: 10.5px; color: var(--ink); background: rgba(0,0,0,.5); border: 1px solid var(--edge); border-radius: 6px; padding: 3px 4px; }
+select.sel { max-width: 120px; font-family: var(--f-mono); font-size: 10.5px; color: var(--ink); background: rgba(0,0,0,.5); border: 1px solid var(--edge); border-radius: 6px; padding: 3px 4px; }
 
 .toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 66px); transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: var(--hull-deep); box-shadow: inset 0 0 0 1px var(--edge-hot); font-family: var(--f-mono); font-size: 11.5px; color: var(--phos); opacity: 0; transition: opacity .25s; pointer-events: none; max-width: calc(100vw - 32px); text-align: center; z-index: 5; }
 .toast.show { opacity: 1; }
@@ -291,7 +299,7 @@ body.scene .scene-hint { opacity: 1; }
 
   <section class="panel query" aria-label="Запрос и модуляция">
     <div class="scan-glass"></div>
-    <div class="ph"><div class="ptabs" role="tablist"><button role="tab" id="ptQuery" aria-selected="true" type="button">Запрос</button><button role="tab" id="ptMod" aria-selected="false" type="button">Модуляция</button><button role="tab" id="ptEpoch" aria-selected="false" type="button">Эпоха</button></div><i>MOD-01</i></div>
+    <div class="ph"><div class="ptabs" role="tablist"><button role="tab" id="ptQuery" aria-selected="true" type="button">Запрос</button><button role="tab" id="ptMod" aria-selected="false" type="button">Модуляция</button><button role="tab" id="ptLayers" aria-selected="false" type="button">Слои</button><button role="tab" id="ptEpoch" aria-selected="false" type="button">Эпоха</button></div></div>
 
     <div class="qscroll" id="paneQuery">
       <div class="pbody">
@@ -320,6 +328,33 @@ body.scene .scene-hint { opacity: 1; }
         <div class="sublabel">СВЯЗИ <b id="routeCount" class="hint">0</b></div>
         <div class="routes" id="routes"></div>
         <p class="hint" id="routeHint">Связи принадлежат пресету и сохраняются вместе с ним. ИИ-режиссёр тоже их предлагает.</p>
+      </div>
+    </div>
+
+    <div class="qscroll" id="paneLayers" hidden>
+      <div class="pbody">
+        <p class="mode-note">Фьюжн: до трёх стилей в одном кадре. Слои не просто накладываются, а взаимодействуют: маскируют, искажают, преломляют и окрашивают друг друга.</p>
+        <div class="sublabel">ОСНОВА <b class="hint" id="baseName">—</b></div>
+        <div class="knobs" id="baseKnobs"></div>
+        <div class="layerbox" id="layer1">
+          <div class="sublabel">СЛОЙ 2</div>
+          <select class="sel wide" aria-label="Стиль слоя 2"></select>
+          <div class="ops"></div>
+          <div class="knobs"></div>
+        </div>
+        <div class="layerbox" id="layer2">
+          <div class="sublabel">СЛОЙ 3</div>
+          <select class="sel wide" aria-label="Стиль слоя 3"></select>
+          <div class="ops"></div>
+          <div class="knobs"></div>
+        </div>
+        <div class="sublabel">МЕДИА <span class="hint" id="mediaName">не загружено</span></div>
+        <div class="row">
+          <label class="aqua small" for="mediaFile" style="cursor:pointer">Загрузить картинку или видео</label>
+          <input type="file" id="mediaFile" accept="image/*,video/*" hidden>
+        </div>
+        <div class="mlist" id="mediaList"></div>
+        <p class="hint">Сюда идут твои генерации из Midjourney, Kling, Veo. Медиа становится слоем фьюжна: его можно маскировать вихрем, преломлять через кристалл, окрашивать плазмой.</p>
       </div>
     </div>
 

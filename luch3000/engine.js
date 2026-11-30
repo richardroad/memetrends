@@ -15,6 +15,7 @@ uniform float uTime, uBass, uMid, uHigh, uLevel, uBeat, uSeed;
 uniform float uP[8];
 uniform vec3 uPal[4];
 uniform sampler2D uAudio, uPrev;
+uniform vec3 uXf;
 in vec2 vUv;
 out vec4 fragColor;
 #define P0 uP[0]
@@ -39,7 +40,7 @@ float wave(float x){ return texture(uAudio,vec2(fract(x),.75)).r*2.-1.; }
 vec3 prev(vec2 uv){ return texture(uPrev,uv).rgb; }
 `;
 const STYLE_TAIL = `
-void main(){ vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y; vec3 c=render(p); fragColor=vec4(clamp(c,0.,4.),1.); }`;
+void main(){ vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y; p=rot(uXf.y)*p/max(uXf.x,.05); vec3 c=render(p); fragColor=vec4(clamp(c,0.,4.),1.); }`;
 
 const POST = `#version 300 es
 precision highp float;
@@ -191,6 +192,28 @@ void main(){
   o=vec4(c,1.);
 }`;
 
+const COMPOSE = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uBase, uLay; uniform vec2 uRes; uniform float uOp, uAmt;
+float L(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
+void main(){
+  vec2 uv=vUv; vec3 b=texture(uBase,uv).rgb, l=texture(uLay,uv).rgb; float ll=L(l), a=uAmt;
+  int op=int(uOp+.5); vec3 c=b;
+  if(op==0) c=b+l*a*1.2;
+  else if(op==1) c=vec3(1.)-(vec3(1.)-min(b,1.))*(vec3(1.)-min(l*a,1.));
+  else if(op==2) c=mix(b,b*l*2.,a);
+  else if(op==3) c=mix(b,abs(b-l),a);
+  else if(op==4) c=mix(b,b*smoothstep(.08,.5,ll),a);
+  else if(op==5) c=mix(b,b*(1.-smoothstep(.08,.5,ll)),a);
+  else if(op==6){ vec2 d=(l.rg-.5)*a*.18+(l.b-.5)*a*.05; c=texture(uBase,uv+d).rgb; }
+  else if(op==7){ vec2 e=1.5/uRes; float dx=L(texture(uLay,uv+vec2(e.x,0.)).rgb)-L(texture(uLay,uv-vec2(e.x,0.)).rgb); float dy=L(texture(uLay,uv+vec2(0.,e.y)).rgb)-L(texture(uLay,uv-vec2(0.,e.y)).rgb);
+    vec2 g=vec2(dx,dy)*a*.6; c=vec3(texture(uBase,uv+g).r,texture(uBase,uv+g*1.15).g,texture(uBase,uv+g*1.3).b)+l*.08*a; }
+  else if(op==8) c=mix(b,l,smoothstep(.2,.55,ll)*a);
+  else if(op==9) c=mix(b,L(b)*l*2.2,a);
+  else if(op==10) c=mix(b,max(b,l),a);
+  o=vec4(c,1.);
+}`;
 const SCREEN = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
@@ -216,6 +239,7 @@ class Engine {
     this.floatOK = !!gl.getExtension("EXT_color_buffer_float");
     this.cache = new Map();
     this.vs = this._shader(gl.VERTEX_SHADER, VERT).sh;
+    this.compose = this._program(COMPOSE); this.mediaTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.mediaTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,255])); this._params(gl.TEXTURE_2D); this.mediaAsp = 1;
     this.post = this._program(POST); this.screen = this._program(SCREEN); this.lens = this._program(LENS);
     if (this.lens.error) console.error(this.lens.error);
     this.glyphTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.glyphTex);
@@ -284,7 +308,7 @@ class Engine {
     if (w === this.W && h === this.H) return;
     this.W = w; this.H = h; this.canvas.width = w; this.canvas.height = h; this.last = null;
     if (this.T) Object.values(this.T).forEach(t => this._free(t));
-    this.T = { a: this._target(w, h), b: this._target(w, h), f0: this._target(w, h), f1: this._target(w, h), l: this._target(w, h) };
+    this.T = { a: this._target(w, h), a1: this._target(w, h), b: this._target(w, h), b1: this._target(w, h), ly: this._target(w, h), f0: this._target(w, h), f1: this._target(w, h), l: this._target(w, h) };
   }
   setAudio(spec512, wave512) {
     this.audioBuf.set(spec512, 0); this.audioBuf.set(wave512, 512);
@@ -303,6 +327,8 @@ class Engine {
     if (u.uPal) gl.uniform3fv(u.uPal, preset.palRGB);
     if (u.uAudio) this._bind(0, this.audioTex, u.uAudio);
     if (u.uPrev) this._bind(1, prevTex, u.uPrev);
+    if (u.uMedia) { this._bind(2, this.mediaTex, u.uMedia); gl.uniform1f(u.uMediaAsp, this.mediaAsp); }
+    const xf = preset.xf || {}; gl.uniform3f(u.uXf, xf.zoom ?? 1, xf.spin ?? 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   /** Draw one frame. a/b: {preset, prog}; x: crossfade 0..1; post: settings of the leading preset. */
@@ -310,10 +336,10 @@ class Engine {
     const gl = this.gl, T = this.T;
     if (fx.freeze && this.last) { this._screen(this.last, s, scan, master, fx); return; }
     const fPrev = this.cur ? T.f1 : T.f0, fNext = this.cur ? T.f0 : T.f1;
-    this._style(a.prog, T.a, s, a.preset, fPrev.tex);
-    if (b && x > 0) this._style(b.prog, T.b, s, b.preset, fPrev.tex);
+    const texA = this._deck(a, T.a, T.a1, s, fPrev.tex);
+    const texB = (b && x > 0) ? this._deck(b, T.b, T.b1, s, fPrev.tex) : texA;
     let u = this.post.u; gl.bindFramebuffer(gl.FRAMEBUFFER, fNext.fb); gl.viewport(0, 0, this.W, this.H); gl.useProgram(this.post.p);
-    this._bind(0, T.a.tex, u.uA); this._bind(1, (b && x > 0 ? T.b : T.a).tex, u.uB); this._bind(2, fPrev.tex, u.uFb);
+    this._bind(0, texA, u.uA); this._bind(1, texB, u.uB); this._bind(2, fPrev.tex, u.uFb);
     gl.uniform2f(u.uRes, this.W, this.H); gl.uniform1f(u.uX, b ? x : 0);
     gl.uniform1f(u.uTrail, post.trail); gl.uniform1f(u.uZoom, post.zoom); gl.uniform1f(u.uTwist, post.twist);
     gl.uniform1f(u.uBloom, post.bloom); gl.uniform1f(u.uChroma, post.chroma); gl.uniform1f(u.uBeat, s.beat); gl.uniform1f(u.uPunch, fx.punch || 0);
@@ -323,6 +349,23 @@ class Engine {
     this._screen(T.l.tex, s, scan, master, fx);
     this.cur ^= 1;
   }
+  /** Render a deck's layer stack: base style, then each extra layer composited with its operation. */
+  _deck(d, t0, t1, s, prevTex) {
+    this._style(d.prog, t0, s, d.preset, prevTex);
+    let cur = t0, other = t1;
+    for (const L of d.layers || []) {
+      if (!L.prog || L.prog.error || L.amt <= .001) continue;
+      this._style(L.prog, this.T.ly, s, L.preset, prevTex);
+      const gl = this.gl, u = this.compose.u;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, other.fb); gl.viewport(0, 0, this.W, this.H); gl.useProgram(this.compose.p);
+      this._bind(0, cur.tex, u.uBase); this._bind(1, this.T.ly.tex, u.uLay);
+      gl.uniform2f(u.uRes, this.W, this.H); gl.uniform1f(u.uOp, L.op); gl.uniform1f(u.uAmt, L.amt);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const t = cur; cur = other; other = t;
+    }
+    return cur.tex;
+  }
+  setMedia(el, w, h) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.mediaTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); if (w && h) this.mediaAsp = w / h; }
   setGlyphs(canvas) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.glyphTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas); }
   _lens(tex, s, k, fx) {
     const gl = this.gl, u = this.lens.u, T = this.T;

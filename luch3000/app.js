@@ -66,7 +66,22 @@ LUCH_STYLES.forEach(s => styles.set(s.id, { ...s, builtin: true }));
 let userPresets = [];
 function hexToRGB(h) { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || "").trim()); if (!m) return [0, 0, 0]; const n = parseInt(m[1], 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }
 function okHex(h, fb) { return /^#[0-9a-f]{6}$/i.test(String(h || "").trim()) ? String(h).trim().toLowerCase() : fb; }
-const TARGETS = [...Array.from({ length: 8 }, (_, i) => "p" + i), ...POST_KEYS.map(k => k[0]), ...LOOK_KEYS.map(k => k[0])];
+const OPS = [["add", "Сложение", "свет слоя прибавляется"], ["screen", "Экран", "мягкое осветление"], ["multiply", "Умножение", "слой окрашивает и затемняет"], ["difference", "Разница", "психоделичная инверсия пересечений"],
+  ["mask", "Маска", "основа видна только внутри форм слоя"], ["cut", "Вырез", "формы слоя вырезают дыры в основе"], ["displace", "Смещение", "слой искажает основу как карта смещения"],
+  ["refract", "Преломление", "основа преломляется через рельеф слоя, как стекло"], ["key", "Ключ", "яркие части слоя ложатся поверх"], ["tint", "Окраска", "основа берёт цвета слоя"], ["lighten", "Светлее", "максимум двух"]];
+const OP_IDX = Object.fromEntries(OPS.map((o, i) => [o[0], i]));
+const XF_KEYS = [["xfZoom", "Масштаб", .5], ["xfSpin", "Поворот", .5]];
+const LAYER_KEYS = [["Amt", "Сила", .7], ["Zoom", "Масштаб", .5], ["Spin", "Поворот", .5]];
+const TARGETS = [...Array.from({ length: 8 }, (_, i) => "p" + i), ...POST_KEYS.map(k => k[0]), ...LOOK_KEYS.map(k => k[0]), ...XF_KEYS.map(k => k[0]),
+  ...[1, 2].flatMap(n => LAYER_KEYS.map(k => "l" + n + k[0]))];
+const zoomOf = v => .4 * Math.pow(6.25, v), spinOf = v => (v - .5) * Math.PI * 2;
+function cleanLayers(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 2).map(L => {
+    const st = styles.get(L?.style); if (!st) return null;
+    return { style: st.id, params: Array.from({ length: 8 }, (_, i) => clamp01(L.params?.[i] ?? st.params[i]?.def ?? .5)), op: OP_IDX[L.op] !== undefined ? L.op : "screen",
+      amt: clamp01(L.amt ?? .7), zoom: clamp01(L.zoom ?? .5), spin: clamp01(L.spin ?? .5), media: typeof L.media === "string" ? L.media : "" };
+  }).filter(Boolean);
+}
 function cleanLook(o = {}, d = {}) {
   const L = { ...DEFAULT_LOOK, ...d, ...o };
   return { lens: LENS_IDX[L.lens] !== undefined ? L.lens : "none", sym: SYMBOL_SETS.some(x => x[0] === L.sym) ? L.sym : "runes", symMode: Math.max(0, Math.min(4, Math.round(+L.symMode || 0))),
@@ -84,6 +99,7 @@ function makePreset(style, o = {}) {
     post: Object.fromEntries(POST_KEYS.map(([k]) => [k, clamp01(o.post?.[k] ?? style.post?.[k] ?? DEFAULT_POST[k])])),
     mods: cleanMods(o.mods ?? style.mods, style),
     look: cleanLook(o.look, style.look),
+    layers: cleanLayers(o.layers ?? style.layers), xf: { zoom: clamp01(o.xf?.zoom ?? .5), spin: clamp01(o.xf?.spin ?? .5) },
     note: o.note || "", prompt: o.prompt || "", seed: o.seed ?? Math.floor(Math.random() * 1000),
   };
   return withRGB(p);
@@ -137,7 +153,7 @@ const Store = {
     const id = "u_" + Date.now().toString(36); styles.set(id, { ...doc, id }); this.saveLocal(); renderLibrary(); return id;
   },
   async addPreset(p) {
-    const doc = { name: p.name, style: p.style, params: p.params, palette: p.palette, post: p.post, mods: p.mods || [], look: p.look || DEFAULT_LOOK, note: p.note || "", prompt: p.prompt || "", seed: p.seed || 0, createdAt: Date.now() };
+    const doc = { name: p.name, style: p.style, params: p.params, palette: p.palette, post: p.post, mods: p.mods || [], look: p.look || DEFAULT_LOOK, layers: p.layers || [], xf: p.xf || { zoom: .5, spin: .5 }, note: p.note || "", prompt: p.prompt || "", seed: p.seed || 0, createdAt: Date.now() };
     if (this.mode === "db") {
       try { await this.db.collection("presets").add(doc); return true; }
       catch (e) { log("Не сохранил пресет в базу (" + (e && e.code) + "), оставил в браузере.", "warn"); }
@@ -152,7 +168,10 @@ function compile(preset) {
   const st = styles.get(preset.style); if (!st) { log("Стиль «" + preset.style + "» не найден.", "err"); return null; }
   const prog = E.program(st);
   if (prog.error) { log("Стиль «" + st.name + "» не компилируется: " + String(prog.error).split("\n")[0], "err"); return null; }
-  return { preset, prog, style: st, eff: { params: preset.params.slice(), post: { ...preset.post }, look: { ...preset.look }, palRGB: preset.palRGB, seed: preset.seed } };
+  const slot = { preset, prog, style: st, eff: { params: preset.params.slice(), post: { ...preset.post }, look: { ...preset.look }, palRGB: preset.palRGB, seed: preset.seed, xf: { zoom: 1, spin: 0 } } };
+  slot.layerProgs = preset.layers.map(L => { const ls = styles.get(L.style); const pr = ls ? E.program(ls) : { error: "нет стиля" }; if (pr.error) log("Слой «" + L.style + "» не компилируется.", "err"); if (L.style === "media" && L.media) Media.ensure(L.media); return pr; });
+  slot.eff.layers = preset.layers.map(() => ({ preset: { params: new Array(8).fill(.5), palRGB: preset.palRGB, seed: preset.seed, xf: { zoom: 1, spin: 0 } }, op: 0, amt: 0, prog: null }));
+  return slot;
 }
 function commit(slot) {
   if (!live.a || live.xDur < .05) { live.a = slot; live.b = null; live.x = 0; }
@@ -251,6 +270,7 @@ function bindDeck() {
   POST_KEYS.forEach(([k]) => knobs[k].set(s.preset.post[k], undefined, s.style.post?.[k] ?? DEFAULT_POST[k]));
   swatchInputs.forEach((inp, i) => inp.value = s.preset.palette[i]);
   Epoch.bind(s.preset.look);
+  Layers.bind(s);
   Mod.renderRoutes();
 }
 
@@ -414,6 +434,7 @@ const Mod = {
   },
   effective(slot) {
     const p = slot.preset, e = slot.eff;
+    if (!p.layers) p.layers = []; if (!p.xf) p.xf = { zoom: .5, spin: .5 };
     for (let i = 0; i < 8; i++) e.params[i] = p.params[i];
     for (const [k] of POST_KEYS) e.post[k] = p.post[k];
     Object.assign(e.look, p.look);
@@ -423,6 +444,14 @@ const Mod = {
       else if (m.dst in e.post) e.post[m.dst] = clamp01(e.post[m.dst] + d);
       else if (m.dst in e.look) e.look[m.dst] = clamp01(e.look[m.dst] + d);
     }
+    const lv = { xfZoom: p.xf.zoom, xfSpin: p.xf.spin };
+    p.layers.forEach((L, i) => { lv["l" + (i + 1) + "Amt"] = L.amt; lv["l" + (i + 1) + "Zoom"] = L.zoom; lv["l" + (i + 1) + "Spin"] = L.spin; });
+    for (const m of p.mods || []) if (m.dst in lv) lv[m.dst] = clamp01(lv[m.dst] + (this.values[m.src] || 0) * m.amt);
+    e.xf.zoom = zoomOf(lv.xfZoom); e.xf.spin = spinOf(lv.xfSpin);
+    if (e.layers.length !== p.layers.length) e.layers = p.layers.map(() => ({ preset: { params: new Array(8).fill(.5), xf: { zoom: 1, spin: 0 } }, op: 0, amt: 0, prog: null }));
+    p.layers.forEach((L, i) => { const el = e.layers[i]; for (let j = 0; j < 8; j++) el.preset.params[j] = L.params[j];
+      el.preset.palRGB = p.palRGB; el.preset.seed = p.seed + i * 17; el.preset.xf.zoom = zoomOf(lv["l" + (i + 1) + "Zoom"]); el.preset.xf.spin = spinOf(lv["l" + (i + 1) + "Spin"]);
+      el.op = OP_IDX[L.op] || 0; el.amt = lv["l" + (i + 1) + "Amt"]; el.prog = slot.layerProgs?.[i] || null; });
     e.palRGB = p.palRGB; e.seed = p.seed;
     return e;
   },
@@ -461,7 +490,8 @@ const Mod = {
 };
 function targetName(dst) {
   if (dst[0] === "p" && dst.length === 2) { const s = active(); return s?.style.params[+dst[1]]?.name || "Параметр " + (+dst[1] + 1); }
-  return (POST_KEYS.find(k => k[0] === dst) || LOOK_KEYS.find(k => k[0] === dst) || [0, dst])[1];
+  if (/^l[12]/.test(dst)) return "Слой " + (+dst[1] + 1) + ": " + LAYER_KEYS.find(k => k[0] === dst.slice(2))[1].toLowerCase();
+  return (POST_KEYS.find(k => k[0] === dst) || LOOK_KEYS.find(k => k[0] === dst) || XF_KEYS.find(k => k[0] === dst) || [0, dst])[1];
 }
 const chipEls = {};
 SOURCES.forEach(([k, l]) => {
@@ -526,9 +556,28 @@ function pumpThumbs() {
     pumpThumbs.busy = false; pumpThumbs();
   }, 30);
 }
+const SIGNATURES = [
+  { name: "Платиновый орнамент", style: "chrome", palette: ["#05060f", "#1d2b6b", "#c9932e", "#fff1c2"], params: [.3, .5, .7, .55],
+    layers: [{ style: "girih", op: "refract", amt: .8, zoom: .5, spin: .5 }], mods: [{ src: "bass", dst: "p2", amt: .3 }, { src: "lfo2", dst: "l1Spin", amt: .4 }, { src: "onset", dst: "l1Amt", amt: .2 }] },
+  { name: "Ледяной собор", style: "crystal", palette: ["#020409", "#16324f", "#8fd3ff", "#f4fbff"],
+    layers: [{ style: "rosewindow", op: "key", amt: .55, zoom: .62, spin: .5 }], mods: [{ src: "bass", dst: "p1", amt: .25 }, { src: "high", dst: "p3", amt: .4 }, { src: "lfo1", dst: "l1Amt", amt: .3 }] },
+  { name: "Око бури", style: "rosewindow", palette: ["#020208", "#7a0a1f", "#1f4fd1", "#ffd86b"],
+    layers: [{ style: "vortex", op: "mask", amt: .9, zoom: .55, spin: .5 }, { style: "plasma", op: "tint", amt: .3, zoom: .5, spin: .5 }], mods: [{ src: "bass", dst: "l1Zoom", amt: .25 }, { src: "lfo2", dst: "xfSpin", amt: .3 }] },
+  { name: "Плакат в сиянии", style: "constructivism", palette: ["#0b0907", "#a3121b", "#d8cdb3", "#fffaf0"],
+    layers: [{ style: "aurora", op: "displace", amt: .55, zoom: .5, spin: .5 }], look: { lens: "film", lensAmt: .6 }, mods: [{ src: "bass", dst: "l1Amt", amt: .35 }, { src: "beat", dst: "p2", amt: .3 }] },
+  { name: "Тушь и мандала", style: "ink", palette: ["#020202", "#262626", "#9a948a", "#f0e9dc"],
+    layers: [{ style: "mandala", op: "difference", amt: .75, zoom: .55, spin: .5 }], mods: [{ src: "bass", dst: "p1", amt: .3 }, { src: "lfo2", dst: "l1Spin", amt: .5 }] },
+  { name: "Витражное небо", style: "aurora", palette: ["#000308", "#00553a", "#3dffb0", "#e6d0ff"],
+    layers: [{ style: "rosewindow", op: "key", amt: .7, zoom: .5, spin: .5 }], look: { lens: "stained", lensAmt: .8, lensP: .55 }, mods: [{ src: "bass", dst: "p1", amt: .3 }, { src: "high", dst: "lensP", amt: -.2 }] },
+  { name: "Хромовый прыжок", style: "warp", palette: ["#000006", "#1b3a6b", "#9bd1ff", "#ffffff"],
+    layers: [{ style: "chrome", op: "screen", amt: .8, zoom: .45, spin: .5 }], mods: [{ src: "bass", dst: "p2", amt: .3 }, { src: "onset", dst: "chroma", amt: .3 }] },
+  { name: "Руническая орбита", style: "cosmos60", palette: ["#06070a", "#b3261e", "#e0a43a", "#e9e4d6"],
+    layers: [{ style: "opart", op: "mask", amt: .35, zoom: .7, spin: .5 }], look: { sym: "runes", symMode: 2, symAmt: .9, symSize: .3, symDen: .5, lens: "halftone", lensAmt: .5, lensP: .3 }, mods: [{ src: "bass", dst: "symSize", amt: .2 }, { src: "lfo1", dst: "l1Amt", amt: .3 }] },
+];
 function libItems() {
-  if (libTab === "styles") return [...styles.values()].map(s => ({ style: s, preset: makePreset(s), key: "s:" + s.id, label: s.name, badge: s.builtin ? "" : "КУЗНИЦА" }));
-  return userPresets.map((p, i) => { const s = styles.get(p.style); return s ? { style: s, preset: makePreset(s, p), key: "p:" + (p._id || p.createdAt || i), label: p.name, badge: p.mods?.length ? "МОД " + p.mods.length : "" } : null; }).filter(Boolean);
+  if (libTab === "styles") return [...styles.values()].filter(s => !s.hidden).map(s => ({ style: s, preset: makePreset(s), key: "s:" + s.id, label: s.name, badge: s.builtin ? "" : "КУЗНИЦА" }));
+  const sig = SIGNATURES.map((p, i) => { const s = styles.get(p.style); return s ? { style: s, preset: makePreset(s, p), key: "g:" + i, label: p.name, badge: "СИГНАТУРА" } : null; }).filter(Boolean);
+  return sig.concat(userPresets.map((p, i) => { const s = styles.get(p.style); return s ? { style: s, preset: makePreset(s, p), key: "p:" + (p._id || p.createdAt || i), label: p.name, badge: p.layers?.length ? "ФЬЮЖН " + (p.layers.length + 1) : (p.mods?.length ? "МОД " + p.mods.length : "") } : null; }).filter(Boolean));
 }
 function renderLibrary() {
   const g = $("libGrid"); g.innerHTML = "";
@@ -561,12 +610,95 @@ function step(dir, auto) {
 
 /* ================= left panel tabs ================= */
 function showPane(p) {
-  $("paneQuery").hidden = p !== "query"; $("paneMod").hidden = p !== "mod"; $("paneEpoch").hidden = p !== "epoch";
-  $("ptQuery").setAttribute("aria-selected", p === "query"); $("ptMod").setAttribute("aria-selected", p === "mod"); $("ptEpoch").setAttribute("aria-selected", p === "epoch");
+  for (const k of ["Query", "Mod", "Epoch", "Layers"]) { $("pane" + k).hidden = p !== k.toLowerCase(); $("pt" + k).setAttribute("aria-selected", p === k.toLowerCase()); }
 }
 $("ptQuery").addEventListener("click", () => showPane("query"));
 $("ptMod").addEventListener("click", () => showPane("mod"));
 $("ptEpoch").addEventListener("click", () => showPane("epoch"));
+$("ptLayers").addEventListener("click", () => showPane("layers"));
+
+/* ================= media: your images and video as layers ================= */
+const Media = {
+  assets: null, url: "", el: null, isVideo: false, name: "", list: [],
+  async init() {
+    try { this.assets = window.claude?.use ? await window.claude.use("assets") : null; } catch (e) { this.assets = null; }
+    if (this.assets) { try { const r = await this.assets.list(); this.list = (r.assets || []).filter(a => /^(image|video)\//.test(a.contentType)); this.renderList(); } catch (e) {} }
+  },
+  async upload(file) {
+    const local = URL.createObjectURL(file);
+    this.load(local, file.type.startsWith("video"), file.name);
+    if (!this.assets) { log("Медиа загружено на эту сессию: хранилище файлов недоступно, после перезагрузки его нужно выбрать снова.", "warn"); return; }
+    try { const r = await this.assets.upload(file); this.url = r.url; this.list.unshift({ id: r.id, url: r.url, contentType: r.contentType }); this.renderList(); log("Медиа сохранено в медиатеку: " + file.name, "ok"); }
+    catch (e) { log("Не сохранил медиа в медиатеку (" + (e?.code || "ошибка") + "), оно работает до перезагрузки.", "warn"); }
+  },
+  load(url, isVideo, name) {
+    this.url = url; this.isVideo = isVideo; this.name = name || "медиа";
+    if (isVideo) { const v = document.createElement("video"); v.muted = true; v.loop = true; v.playsInline = true; v.crossOrigin = "anonymous"; v.src = url; v.play().catch(() => {}); this.el = v; v.onloadeddata = () => E.setMedia(v, v.videoWidth, v.videoHeight); }
+    else { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => E.setMedia(im, im.naturalWidth, im.naturalHeight); im.src = url; this.el = im; }
+    $("mediaName").textContent = this.name;
+  },
+  ensure(url) { if (url && url !== this.url) { const a = this.list.find(x => x.url === url); this.load(url, a ? a.contentType.startsWith("video") : /\.(mp4|webm|mov)$/i.test(url), "из пресета"); } },
+  tick() { if (this.isVideo && this.el && this.el.readyState >= 2) E.setMedia(this.el, this.el.videoWidth, this.el.videoHeight); },
+  renderList() {
+    const box = $("mediaList"); box.innerHTML = "";
+    this.list.slice(0, 12).forEach((a, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "mthumb"; b.setAttribute("aria-label", "Медиа " + (i + 1));
+      if (a.contentType.startsWith("image")) { const im = document.createElement("img"); im.src = a.url; im.alt = ""; b.appendChild(im); } else b.textContent = "ВИДЕО";
+      b.addEventListener("click", () => { this.load(a.url, a.contentType.startsWith("video"), "из медиатеки"); Layers.useMedia(); });
+      box.appendChild(b);
+    });
+  },
+};
+$("mediaFile").addEventListener("change", () => { const f = $("mediaFile").files?.[0]; if (f) { Media.upload(f); Layers.useMedia(); } });
+
+/* ================= layers: fusion stack ================= */
+const Layers = {
+  bind(s) {
+    const p = s.preset;
+    $("baseName").textContent = s.style.name;
+    XF_KEYS.forEach(([k], i) => knobs[k].set(i ? p.xf.spin : p.xf.zoom));
+    [0, 1].forEach(i => {
+      const L = p.layers[i], box = $("layer" + (i + 1));
+      box.querySelector("select").value = L ? L.style : "";
+      box.querySelector(".ops").hidden = !L; box.querySelector(".knobs").hidden = !L;
+      box.querySelectorAll(".ops button").forEach(b => b.setAttribute("aria-pressed", !!L && b.dataset.op === L.op));
+      if (L) LAYER_KEYS.forEach(([k]) => knobs["l" + (i + 1) + k].set(L[k.toLowerCase()]));
+    });
+  },
+  setStyle(i, id) {
+    const s = active(); if (!s) return; const p = s.preset;
+    if (!id) p.layers.splice(i, 1);
+    else {
+      const st = styles.get(id); const L = { style: id, params: st.params.map(x => x.def).concat(new Array(8).fill(.5)).slice(0, 8), op: p.layers[i]?.op || (i ? "displace" : "screen"), amt: .7, zoom: .5, spin: .5, media: id === "media" ? Media.url : "" };
+      if (i > p.layers.length) i = p.layers.length; p.layers[i] = L;
+    }
+    apply(clonePreset(p), { instant: true, key: live.liveKey });
+  },
+  useMedia() {
+    const s = active(); if (!s) return; const p = s.preset;
+    const i = p.layers.findIndex(L => L.style === "media");
+    if (i >= 0) { p.layers[i].media = Media.url; return; }
+    if (p.layers.length < 2) { p.layers.push({ style: "media", params: [.5, .5, .4, .4, .5, .5, .5, .5], op: "displace", amt: .6, zoom: .5, spin: .5, media: Media.url }); apply(clonePreset(p), { instant: true, key: live.liveKey }); log("Медиа добавлено слоем фьюжна. Попробуй операции «Маска», «Окраска», «Преломление».", "ok"); }
+  },
+  paintMods(lead) {
+    const p = lead.preset, e = lead.eff;
+    knobs.xfZoom.setMod(p.mods.some(m => m.dst === "xfZoom") ? Math.log(e.xf.zoom / .4) / Math.log(6.25) : null);
+    knobs.xfSpin.setMod(p.mods.some(m => m.dst === "xfSpin") ? e.xf.spin / (Math.PI * 2) + .5 : null);
+    p.layers.forEach((L, i) => { const k = "l" + (i + 1) + "Amt"; knobs[k].setMod(p.mods.some(m => m.dst === k) ? e.layers[i]?.amt : null); });
+  },
+};
+XF_KEYS.forEach(([k, l, d], i) => knob($("baseKnobs"), { id: k, label: l, value: d, onInput: v => { const s = active(); if (s) s.preset.xf[i ? "spin" : "zoom"] = v; } }));
+[0, 1].forEach(i => {
+  const box = $("layer" + (i + 1));
+  const sel = box.querySelector("select");
+  const fill = () => { const v = sel.value; sel.innerHTML = '<option value="">— нет —</option>'; [...styles.values()].forEach(st => { const o = document.createElement("option"); o.value = st.id; o.textContent = st.hidden ? "Медиа (твоя картинка/видео)" : st.name; sel.appendChild(o); }); sel.value = v; };
+  fill(); sel.addEventListener("focus", fill);
+  sel.addEventListener("change", () => Layers.setStyle(i, sel.value));
+  const ops = box.querySelector(".ops");
+  OPS.forEach(([id, name, hint]) => { const b = document.createElement("button"); b.type = "button"; b.dataset.op = id; b.textContent = name; b.title = hint;
+    b.addEventListener("click", () => { const s = active(); const L = s?.preset.layers[i]; if (!L) return; L.op = id; Layers.bind(s); }); ops.appendChild(b); });
+  LAYER_KEYS.forEach(([k, l, d]) => knob(box.querySelector(".knobs"), { id: "l" + (i + 1) + k, label: l, value: d, onInput: v => { const s = active(); const L = s?.preset.layers[i]; if (L) L[k.toLowerCase()] = v; } }));
+});
 
 /* ================= epoch: lenses + symbols ================= */
 const Epoch = {
@@ -627,7 +759,10 @@ function chance() {
     post: { trail: Math.random() * .6, zoom: .44 + Math.random() * .14, twist: .44 + Math.random() * .12, bloom: .2 + Math.random() * .5, chroma: Math.random() * .4, scan: Math.random() * .5 },
     look: { lens, lensAmt: .7 + Math.random() * .3, lensP: Math.random(), sym: set[0], symMode: symOn ? 1 + Math.floor(Math.random() * 4) : 0, symAmt: .5 + Math.random() * .5, symSize: Math.random(), symDen: .3 + Math.random() * .6 },
     mods,
+    layers: Array.from({ length: Math.random() < .25 ? 0 : (Math.random() < .55 ? 1 : 2) }, () => { const ls = pick([...styles.values()].filter(x => !x.hidden && x.id !== st.id)); return { style: ls.id, params: ls.params.map(() => Math.random()), op: pick(OPS)[0], amt: .4 + Math.random() * .6, zoom: .3 + Math.random() * .4, spin: Math.random() }; }),
+    xf: { zoom: .4 + Math.random() * .25, spin: .5 },
   });
+  if (p.layers.length) { p.name = [st.name, ...p.layers.map(L => styles.get(L.style).name)].join(" × ") + (lens !== "none" ? " · " + lensName : ""); p.note = `Фьюжн: ${p.layers.map(L => (OPS.find(o => o[0] === L.op) || [])[1]?.toLowerCase()).join(", ")}. ` + p.note; }
   $("variants").prepend(variantCard(p, st));
   while ($("variants").children.length > 6) $("variants").lastChild.remove();
   apply(clonePreset(p), { key: "" });
@@ -666,7 +801,7 @@ function aiError(e) {
   if (hideCodes.includes(code)) sample = null;
   setLed(sample ? "on" : "err");
 }
-const catalog = () => [...styles.values()].map(s => `- ${s.id}: ${s.name}. ${s.description} Tags: ${s.tags.join(", ")}. Params p0..p${s.params.length - 1}: ${s.params.map(p => p.name).join(" | ")}`).join("\n");
+const catalog = () => [...styles.values()].filter(s => !s.hidden).map(s => `- ${s.id}: ${s.name}. ${s.description} Tags: ${s.tags.join(", ")}. Params p0..p${s.params.length - 1}: ${s.params.map(p => p.name).join(" | ")}`).join("\n");
 const DIRECTOR = req => `You are the visual director of ЛУЧ-3000, a real-time music visualizer for concerts and DJ sets on big LED screens.
 Turn the request into 3 presets using ONLY these styles:
 ${catalog()}
@@ -678,9 +813,10 @@ Rules:
 - "post": trail, zoom (0.5 still), twist (0.5 none), bloom, chroma (RGB split), scan (CRT scanlines), all 0..1. Keep zoom and twist within 0.35..0.65 unless the request is wild.
 - "mods": 2 to 5 modulation routes that make the picture play with the music like a skilled VJ: sources bass, mid, high, level, beat (pulse on each beat), bar (ramp over a 4-beat bar), lfo1 (slow, 1 bar), lfo2 (very slow, 4 bars), rand (new random value each beat), onset (transient hits); targets p0..pN (style params) or trail, zoom, twist, bloom, chroma, scan; amount -1..1 added to the base value. Prefer structure over flashing: e.g. bass → a size or density param, onset → chroma small, lfo2 → a colour or rotation param, high → bloom small.
 - "look": an era lens that re-renders the whole picture in another medium, and an optional symbol layer. lens: ${LENSES.map(l => `${l[0]} (${l[1]}, ${l[2]})`).join("; ")}. lensAmt and lensP (cell/line scale) 0..1. sym: ${SYMBOL_SETS.map(x => `${x[0]} (${x[1]}, ${x[2]})`).join("; ")}. symMode: 0 off, 1 falling rain, 2 orbit rings, 3 grid flicker on beats, 4 one large sign per bar. symAmt, symSize, symDen 0..1. Mix eras boldly when it serves the idea (e.g. gothic rose window seen through VHS, runes orbiting a 1960s cosmos), but keep it readable on a giant screen. Mod targets may also be lensAmt, lensP, symAmt, symSize, symDen.
+- "layers": FUSION is the signature of this instrument. Stack 1-2 extra styles on top of the base style, ideally from different eras or media, each with an operation that makes them interact rather than just overlap: ${OPS.map(o => `${o[0]} (${o[2]})`).join("; ")}. Each layer: {"style":"id","params":[0..1 per param],"op":"...","amt":0..1,"zoom":0..1 (0.5 = 1x),"spin":0..1 (0.5 = upright)}. ${Media.url ? 'The user has loaded their own image or video: you may use style "media" as a layer (params: contrast, saturation, drift, bass reaction).' : ""} Examples of strong fusion: a rose window masked by the vortex; liquid chrome refracted through girih; ink displaced by aurora; constructivist poster tinted by plasma. "xf": {"zoom":0..1,"spin":0..1} for the base. Mod targets may include xfZoom, xfSpin, l1Amt, l1Zoom, l1Spin, l2Amt, l2Zoom, l2Spin.
 - Era palettes you may borrow: ${ERA_PALETTES.map(p => p[0] + " " + p[1].join(" ")).join("; ")}.
 - "name": 1-3 evocative words in Russian. "note": one short sentence in Russian about the idea and how it moves with the music.
-Reply with only JSON: {"variants":[{"style":"id","name":"...","note":"...","params":[...],"palette":["#...","#...","#...","#..."],"post":{"trail":0,"zoom":0.5,"twist":0.5,"bloom":0,"chroma":0,"scan":0},"look":{"lens":"none","lensAmt":1,"lensP":0.5,"sym":"runes","symMode":0,"symAmt":0.8,"symSize":0.35,"symDen":0.5},"mods":[{"src":"bass","dst":"p1","amt":0.4}]}]}
+Reply with only JSON: {"variants":[{"style":"id","name":"...","note":"...","params":[...],"palette":["#...","#...","#...","#..."],"post":{"trail":0,"zoom":0.5,"twist":0.5,"bloom":0,"chroma":0,"scan":0},"look":{"lens":"none","lensAmt":1,"lensP":0.5,"sym":"runes","symMode":0,"symAmt":0.8,"symSize":0.35,"symDen":0.5},"layers":[{"style":"id","params":[0.5],"op":"mask","amt":0.8,"zoom":0.5,"spin":0.5}],"xf":{"zoom":0.5,"spin":0.5},"mods":[{"src":"bass","dst":"p1","amt":0.4}]}]}
 
 Request: ${req}`;
 const FORGE = req => `You write a new visual style for ЛУЧ-3000, a real-time music visualizer for concerts on big LED screens.
@@ -921,8 +1057,9 @@ function frame(now) {
   live.master += ((live.blackout ? 0 : live.masterTarget) - live.master) * (1 - Math.exp(-dt * 6));
   if (live.a) {
     const lead = active();
-    const ea = { prog: live.a.prog, preset: Mod.effective(live.a) };
-    const eb = live.b ? { prog: live.b.prog, preset: Mod.effective(live.b) } : null;
+    Media.tick();
+    const ea = { prog: live.a.prog, preset: Mod.effective(live.a), layers: live.a.eff.layers };
+    const eb = live.b ? { prog: live.b.prog, preset: Mod.effective(live.b), layers: live.b.eff.layers } : null;
     const post = { ...lead.eff.post }; if (fxOn("rgb")) post.chroma = Math.min(1, post.chroma + .5 + Clock.pulse * .5);
     if (fxOn("echo")) post.trail = .97;
     const lk = lead.eff.look; Epoch.ensureAtlas(lk.sym);
@@ -934,6 +1071,7 @@ function frame(now) {
       styleKnobs.forEach((k, i) => k.setMod(lead.preset.mods.some(m => m.dst === "p" + i) ? lead.eff.params[i] : null));
       POST_KEYS.forEach(([k]) => knobs[k].setMod(lead.preset.mods.some(m => m.dst === k) ? lead.eff.post[k] : null));
       LOOK_KEYS.forEach(([k]) => knobs[k].setMod(lead.preset.mods.some(m => m.dst === k) ? lead.eff.look[k] : null));
+      Layers.paintMods(lead);
       SOURCES.forEach(([k]) => { chipEls[k].style.setProperty("--v", (Mod.values[k] || 0).toFixed(3)); chipEls[k].querySelector("i").textContent = Math.round((Mod.values[k] || 0) * 99); });
     }
   }
@@ -959,12 +1097,13 @@ function drawScope() {
 /* ================= boot ================= */
 log("ЛУЧ-3000 на связи. Движок: WebGL2" + (E.floatOK ? ", 16-бит буферы." : "."), "ok");
 size();
-const boot = makePreset(styles.get("tunnel"), { mods: [{ src: "bass", dst: "p3", amt: .35 }, { src: "lfo2", dst: "p2", amt: .3 }, { src: "onset", dst: "chroma", amt: .3 }] });
-live.liveKey = "s:tunnel"; apply(boot, { instant: true, key: "s:tunnel" });
+const boot = makePreset(styles.get(SIGNATURES[0].style), SIGNATURES[0]);
+live.liveKey = "g:0"; apply(boot, { instant: true, key: "g:0" });
 renderLibrary();
 Store.init();
 setMode("pick");
 showPane("query");
-window.LUCH = { engine: E, styles };
+Media.init();
+window.LUCH = { engine: E, styles, makePreset, apply };
 requestAnimationFrame(frame);
 })();
