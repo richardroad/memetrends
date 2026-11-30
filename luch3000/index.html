@@ -291,6 +291,16 @@ body.scene .scene-hint { opacity: 1; }
       <span class="seg" id="clock">00:00:00</span>
       <span class="seg-l hide-narrow">КАДР/С</span><span class="seg hide-narrow" id="fps">--</span>
     </div>
+    <div class="skinwrap" id="matterWrap">
+      <button class="aqua small" id="matterBtn" type="button" aria-haspopup="true" aria-expanded="false">Материя</button>
+      <div class="skinmenu" id="matterMenu" role="menu" hidden>
+        <div class="sublabel" style="padding:4px 8px 0">ВЫВОД</div>
+        <div id="holoList" style="display:grid;gap:4px"></div>
+        <div class="sublabel" style="padding:8px 8px 0">ЭКСПОРТ</div>
+        <button type="button" id="exportTD"><b>В TouchDesigner</b><small>шейдер + скрипт, который сам собирает сеть со звуком</small></button>
+        <button type="button" id="export3D"><b>3D-модель</b><small>STL для печати и облако точек для гравировки в стекле (у скульптур)</small></button>
+      </div>
+    </div>
     <div class="skinwrap">
       <button class="aqua small" id="skinBtn" type="button" aria-haspopup="true" aria-expanded="false">Скин</button>
       <div class="skinmenu" id="skinMenu" role="menu" hidden></div>
@@ -305,7 +315,8 @@ body.scene .scene-hint { opacity: 1; }
       <div class="pbody">
         <div class="seg-switch" role="tablist" aria-label="Режим запроса">
           <button role="tab" id="modePick" aria-selected="true" type="button">Подобрать</button>
-          <button role="tab" id="modeForge" aria-selected="false" type="button">Создать стиль</button>
+          <button role="tab" id="modeForge" aria-selected="false" type="button">Кузница</button>
+          <button role="tab" id="modeSculpt" aria-selected="false" type="button">Скульптор</button>
         </div>
         <p class="mode-note" id="modeNote"></p>
         <div class="term"><textarea id="prompt" aria-label="Описание визуала" placeholder="луна сквозь лёд, медленно, холодный свет, на дропе трещины"></textarea></div>
@@ -447,4 +458,5 @@ body.scene .scene-hint { opacity: 1; }
 <script src="skins.js"></script>
 <script src="styles.js"></script>
 <script src="engine.js"></script>
+<script src="sculpt.js"></script>
 <script src="app.js"></script>

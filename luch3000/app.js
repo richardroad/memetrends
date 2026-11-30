@@ -114,7 +114,7 @@ function sanitizeStyle(s) {
     tags: (Array.isArray(s.tags) ? s.tags : []).map(String).slice(0, 8), params: params.length ? params : [{ name: "Скорость", def: .5 }],
     palette: Array.from({ length: 4 }, (_, i) => okHex(s.palette?.[i], ["#000000", "#333333", "#999999", "#ffffff"][i])),
     post: Object.fromEntries(POST_KEYS.map(([k]) => [k, clamp01(s.post?.[k] ?? DEFAULT_POST[k])])),
-    glsl: s.glsl.slice(0, 20000), prompt: s.prompt || "", builtin: false,
+    glsl: s.glsl.slice(0, 30000), prompt: s.prompt || "", builtin: false, scene: s.scene && typeof s.scene === "object" ? s.scene : null, sculpt: !!s.scene,
   };
 }
 
@@ -145,7 +145,7 @@ const Store = {
   },
   saveLocal() { lsSet("luch.styles", [...styles.values()].filter(s => !s.builtin)); lsSet("luch.presets", userPresets.slice(0, 200)); },
   async addStyle(s) {
-    const doc = { name: s.name, description: s.description, tags: s.tags, params: s.params, palette: s.palette, post: s.post, glsl: s.glsl, prompt: s.prompt || "", createdAt: Date.now() };
+    const doc = { name: s.name, description: s.description, tags: s.tags, params: s.params, palette: s.palette, post: s.post, glsl: s.glsl, prompt: s.prompt || "", scene: s.scene || null, createdAt: Date.now() };
     if (this.mode === "db") {
       try { const ref = await this.db.collection("styles").add(doc); return "u_" + ref.id; }
       catch (e) { log("Не сохранил стиль в базу (" + (e && e.code) + "), оставил в браузере.", "warn"); }
@@ -575,7 +575,7 @@ const SIGNATURES = [
     layers: [{ style: "opart", op: "mask", amt: .35, zoom: .7, spin: .5 }], look: { sym: "runes", symMode: 2, symAmt: .9, symSize: .3, symDen: .5, lens: "halftone", lensAmt: .5, lensP: .3 }, mods: [{ src: "bass", dst: "symSize", amt: .2 }, { src: "lfo1", dst: "l1Amt", amt: .3 }] },
 ];
 function libItems() {
-  if (libTab === "styles") return [...styles.values()].filter(s => !s.hidden).map(s => ({ style: s, preset: makePreset(s), key: "s:" + s.id, label: s.name, badge: s.builtin ? "" : "КУЗНИЦА" }));
+  if (libTab === "styles") return [...styles.values()].filter(s => !s.hidden && !s.transient).map(s => ({ style: s, preset: makePreset(s), key: "s:" + s.id, label: s.name, badge: s.builtin ? "" : (s.scene ? "СКУЛЬПТУРА" : "КУЗНИЦА") }));
   const sig = SIGNATURES.map((p, i) => { const s = styles.get(p.style); return s ? { style: s, preset: makePreset(s, p), key: "g:" + i, label: p.name, badge: "СИГНАТУРА" } : null; }).filter(Boolean);
   return sig.concat(userPresets.map((p, i) => { const s = styles.get(p.style); return s ? { style: s, preset: makePreset(s, p), key: "p:" + (p._id || p.createdAt || i), label: p.name, badge: p.layers?.length ? "ФЬЮЖН " + (p.layers.length + 1) : (p.mods?.length ? "МОД " + p.mods.length : "") } : null; }).filter(Boolean));
 }
@@ -744,7 +744,10 @@ LOOK_KEYS.slice(2).forEach(([k, l, d]) => knob($("symKnobs"), { id: k, label: l,
 /* ================= chance: random synthesis ================= */
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function chance() {
-  const st = pick([...styles.values()]);
+  if (Math.random() < .35) { const sc = randomScene(); const st0 = addSculpt(sc, true); const [pn, pal] = pick(ERA_PALETTES);
+    const p0 = makePreset(st0, { palette: pal, note: `Скульптура: ${LuchSculpt.MODES[sc.render]}, ${pn}.`, mods: [{ src: "bass", dst: "p1", amt: .3 }, { src: "lfo2", dst: "p3", amt: .25 }, { src: "rand", dst: "p4", amt: Math.random() < .3 ? .4 : 0 }].filter(m => m.amt) });
+    $("variants").prepend(variantCard(p0, st0)); apply(clonePreset(p0), { key: "" }); log("Случай: скульптура «" + sc.name + "»", "ai"); return; }
+  const st = pick([...styles.values()].filter(x => !x.hidden && !x.transient));
   const [palName, palette] = pick(ERA_PALETTES);
   const lens = Math.random() < .45 ? "none" : pick(LENSES.slice(1))[0];
   const symOn = Math.random() < .4;
@@ -772,17 +775,78 @@ $("chanceBtn").addEventListener("click", chance);
 
 /* ================= AI: director + forge ================= */
 let sample = null, aiMode = "pick", running = null;
+/* ================= sculptor ================= */
+const SCULPT_PARAMS = r => [{ name: "Скорость", def: .3 }, { name: "Реакция", def: .5 }, { name: "Дистанция", def: .35 }, { name: "Ракурс", def: 0 }, { name: "Режим 2D/3D", def: (r + .5) / 9 }];
+function addSculpt(sc, transient, id) {
+  id = id || (transient ? "t_" : "u_") + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
+  const st = { id, name: sc.name, description: "Скульптура: " + describeScene(sc.root) + ". Режим: " + LuchSculpt.MODES[sc.render] + ".", tags: ["скульптура", "3D", "2D"], params: SCULPT_PARAMS(sc.render),
+    palette: ["#020306", "#26324a", "#9fc0e6", "#ffffff"], post: { trail: .15, zoom: .5, twist: .5, bloom: .5, chroma: .15, scan: .1 }, glsl: LuchSculpt.glslScene(sc), scene: sc, transient: !!transient, builtin: false };
+  styles.set(id, st); return st;
+}
+function describeScene(n) {
+  if (n.shape) return LuchSculpt.SHAPE_RU[n.shape];
+  if (n.group) return n.items.map(describeScene).join(" + ");
+  return LuchSculpt.MOD_RU[n.mod] + " (" + describeScene(n.item) + ")";
+}
+function randomScene() {
+  const S = LuchSculpt, r = Math.random, pk = a => a[Math.floor(r() * a.length)];
+  const prim = () => ({ shape: pk(S.SHAPES), size: .25 + r() * .55, pos: [0, 1, 2].map(() => (r() - .5) * .9), tilt: r() < .5 ? r() : 0, spin: r() < .6 ? r() * .6 : 0, band: pk(["bass", "mid", "high", "level", "beat", "none"]), react: r() * .8 });
+  const grp = pk(["union", "smooth", "smooth", "smooth", "subtract", "intersect"]);
+  const items = Array.from({ length: 2 + Math.floor(r() * 3) }, prim);
+  if (grp === "subtract" || grp === "intersect") { items.forEach((it, i) => { it.pos = it.pos.map(v => v * .25); if (i === 0) it.size = .6 + r() * .3; }); }
+  let root = { group: grp, k: r(), items };
+  const nm = Math.floor(r() * 3);
+  for (let i = 0; i < nm; i++) root = { mod: pk(S.MODS), amt: .2 + r() * .7, item: root };
+  const sc = S.clean({ root, render: Math.floor(r() * 9), bg: pk(S.BGS), orbit: r() * .7, tilt: .3 + r() * .4, name: "" });
+  const top = sc.root.mod ? S.MOD_RU[sc.root.mod] : "", base = describeScene(sc.root).split(/[ +(]/)[0];
+  sc.name = (base[0].toUpperCase() + base.slice(1) + (top ? " · " + top : "")).slice(0, 40);
+  return sc;
+}
+const SCULPTOR = req => `You design a 3D/2D hybrid sculpture for ЛУЧ-3000, a real-time music visualizer for concerts and holograms.
+Describe it as a scene tree (no code). Node types:
+- shape: {"shape": one of ${LuchSculpt.SHAPES.join(", ")}, "size":0..1, "pos":[x,y,z] each -1..1 (scene fits in about ±1), "tilt":0..1, "spin":0..1 (self rotation speed), "band": one of ${LuchSculpt.BANDS.join(", ")} (which part of the music makes it swell), "react":0..1}
+- group: {"group": union | smooth (melted blend, k = softness 0..1) | subtract (first minus the rest) | intersect, "k":0..1, "items":[2-5 nodes]}
+- modifier: {"mod": one of ${LuchSculpt.MODS.join(", ")}, "amt":0..1, "item": node}. twist and bend deform, repeat makes an infinite field of copies, mirror and kaleido make symmetry, wobble adds organic noise, shell hollows it, orbit rotates the whole, pulse swells on bass, float levitates.
+At most 8 shapes, depth at most 4. Make it sculptural and readable on a giant black screen: a clear silhouette, one main idea.
+"render": 0 chrome, 1 glass, 2 neon glow, 3 matte, 4 iridescent, 5 cartoon 2D (cel shading + outline), 6 ink 2D (hatching), 7 contour lines 2D, 8 flat poster 2D. "bg": void | gradient | grid | stars (void for holograms). "orbit": camera orbit speed 0..1, "tilt": camera height 0..1.
+Also give "palette": 4 hex colours dark to bright, and "name" (1-3 Russian words).
+Reply with only JSON: {"name":"...","palette":["#...","#...","#...","#..."],"render":0,"bg":"void","orbit":0.4,"tilt":0.45,"root":{...}}
+
+Request: ${req}`;
+async function sculptAI(req) {
+  if (!sample) { const sc = randomScene(); const st = addSculpt(sc, true); const p = makePreset(st, { prompt: req }); $("variants").prepend(variantCard(p, st)); apply(p, { key: "" }); log("ИИ недоступен: собрал случайную скульптуру «" + sc.name + "».", "warn"); return; }
+  running = new AbortController(); setMode(aiMode); setLed("busy"); log("Скульптор: " + req, "ai");
+  try {
+    const out = await sample.json(SCULPTOR(req), { modelTier: "default", signal: running.signal });
+    const sc = LuchSculpt.clean(out);
+    if (!sc) { log("ИИ прислал сцену, которую не удалось собрать. Попробуй ещё раз.", "err"); setLed("on"); return; }
+    const chk = E.check(LuchSculpt.glslScene(sc));
+    if (!chk.ok) { log("Сцена не компилируется: " + chk.log.split("\n")[0], "err"); setLed("on"); return; }
+    const pal = Array.isArray(out.palette) ? out.palette : null;
+    const tmp = addSculpt(sc, true); styles.delete(tmp.id);
+    const id = await Store.addStyle({ ...tmp, palette: pal ? pal.map((h, i) => okHex(h, tmp.palette[i])) : tmp.palette, prompt: req });
+    const st = addSculpt(sc, false, id); if (pal) st.palette = pal.map((h, i) => okHex(h, st.palette[i]));
+    renderLibrary();
+    const p = makePreset(st, { prompt: req, mods: [{ src: "bass", dst: "p1", amt: .3 }, { src: "lfo2", dst: "p3", amt: .2 }] });
+    $("variants").prepend(variantCard(p, st)); apply(p, { key: "s:" + id });
+    log(`Скульптура «${sc.name}» в библиотеке и в эфире. Крутилка «Режим 2D/3D» переключает материал.`, "ok"); setLed("on");
+  } catch (e) { aiError(e); }
+  finally { running = null; setMode(aiMode); }
+}
+
 const MODE_NOTES = {
   pick: "Опиши образ, настроение, темп. ИИ выберет стили, настроит их и свяжет параметры со звуком: три варианта на выбор.",
   forge: "Опиши то, чего нет в библиотеке. ИИ напишет новый стиль кодом, сам проверит компиляцию и добавит его в библиотеку.",
+  sculpt: "Опиши форму: из чего она собрана, как движется, 2D или 3D. ИИ соберёт скульптуру из фигур и модификаторов. Её можно вывести голограммой, отправить в TouchDesigner и выгрузить 3D-моделью для печати или гравировки в стекле.",
 };
 function setMode(m) {
-  aiMode = m; $("modePick").setAttribute("aria-selected", m === "pick"); $("modeForge").setAttribute("aria-selected", m === "forge");
+  aiMode = m; $("modePick").setAttribute("aria-selected", m === "pick"); $("modeForge").setAttribute("aria-selected", m === "forge"); $("modeSculpt").setAttribute("aria-selected", m === "sculpt");
   $("modeNote").textContent = MODE_NOTES[m] + (m === "forge" && !sample ? " Сейчас недоступно: открой ЛУЧ-3000 в claude.ai." : "");
-  $("synthBtn").textContent = running ? "Стоп" : (m === "pick" ? "Синтез" : "Выковать");
+  $("synthBtn").textContent = running ? "Стоп" : ({ pick: "Синтез", forge: "Выковать", sculpt: "Изваять" }[m]);
 }
 $("modePick").addEventListener("click", () => setMode("pick"));
 $("modeForge").addEventListener("click", () => setMode("forge"));
+$("modeSculpt").addEventListener("click", () => setMode("sculpt"));
 (async () => {
   await null;
   try { sample = window.claude?.use ? await window.claude.use("sample") : null; } catch (e) { sample = null; }
@@ -801,7 +865,7 @@ function aiError(e) {
   if (hideCodes.includes(code)) sample = null;
   setLed(sample ? "on" : "err");
 }
-const catalog = () => [...styles.values()].filter(s => !s.hidden).map(s => `- ${s.id}: ${s.name}. ${s.description} Tags: ${s.tags.join(", ")}. Params p0..p${s.params.length - 1}: ${s.params.map(p => p.name).join(" | ")}`).join("\n");
+const catalog = () => [...styles.values()].filter(s => !s.hidden && !s.transient).map(s => `- ${s.id}: ${s.name}. ${s.description} Tags: ${s.tags.join(", ")}. Params p0..p${s.params.length - 1}: ${s.params.map(p => p.name).join(" | ")}`).join("\n");
 const DIRECTOR = req => `You are the visual director of ЛУЧ-3000, a real-time music visualizer for concerts and DJ sets on big LED screens.
 Turn the request into 3 presets using ONLY these styles:
 ${catalog()}
@@ -868,6 +932,7 @@ async function synth() {
   const req = $("prompt").value.trim();
   if (!req) { $("prompt").focus(); toast("Опиши визуал словами"); return; }
   if (aiMode === "forge") return forge(req);
+  if (aiMode === "sculpt") return sculptAI(req);
   const box = $("variants"); box.innerHTML = "";
   if (!sample) { log("Подбор без ИИ: " + req, "warn"); localPick(req).forEach(p => box.appendChild(variantCard(p, styles.get(p.style)))); return; }
   running = new AbortController(); setMode(aiMode); setLed("busy"); log("Синтез: " + req, "ai");
@@ -986,6 +1051,11 @@ const toggleScene = () => { document.body.classList.toggle("scene"); if (documen
 $("sceneBtn").addEventListener("click", toggleScene);
 $("saveBtn").addEventListener("click", async () => {
   const s = active(); if (!s) return;
+  for (const holder of [s.preset, ...s.preset.layers]) {
+    const st = styles.get(holder.style);
+    if (st && st.transient) { const id = await Store.addStyle({ ...st, prompt: "случай" }); styles.delete(st.id); addSculpt(st.scene, false, id); holder.style = id; }
+  }
+  renderLibrary();
   await Store.addPreset(s.preset); log(`Пресет «${s.preset.name}» сохранён${s.preset.mods.length ? " со связями: " + s.preset.mods.length : ""}.`, "ok"); toast("Сохранено в пресеты");
   if (libTab !== "presets") selectTab("presets");
 });
@@ -1014,6 +1084,45 @@ $("recBtn").addEventListener("click", () => {
   rec.onstop = () => { const ext = recMime.includes("mp4") ? "mp4" : "webm"; $("recBtn").classList.remove("on"); $("recBtn").textContent = "● Запись"; rec = null; offer(new Blob(chunks, { type: recMime }), `luch3000-${Date.now()}.${ext}`); };
   rec.start(500); $("recBtn").classList.add("on"); $("recBtn").textContent = "■ Стоп"; toast("Запись идёт, до 60 секунд");
   setTimeout(() => rec && rec.stop(), 60000);
+});
+
+/* ================= matter: holograms + exports ================= */
+const HOLO = [["0", "Экран", "обычный вывод на LED, проектор, TouchDesigner"], ["1", "Голо-пирамида", "4 ракурса для пирамиды Пеппера на телефоне, планшете или мониторе"], ["2", "Голо-вентилятор", "круг на чёрном для LED-вентилятора"]];
+HOLO.forEach(([m, name, note]) => {
+  const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "menuitemradio"); b.dataset.holo = m;
+  b.innerHTML = "<b></b><small></small>"; b.querySelector("b").textContent = name; b.querySelector("small").textContent = note;
+  b.addEventListener("click", () => { E.holo = +m; paintHolo(); toast(+m ? name + ": фон уходит в чистый чёрный" : "Обычный вывод"); });
+  $("holoList").appendChild(b);
+});
+function paintHolo() { $("holoList").querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", +b.dataset.holo === (E.holo || 0))); $("matterBtn").textContent = E.holo ? "Материя: " + HOLO[E.holo][1] : "Материя"; }
+paintHolo();
+function toggleMatter(open) { const m = $("matterMenu"); open = open ?? m.hidden; m.hidden = !open; $("matterBtn").setAttribute("aria-expanded", open); }
+$("matterBtn").addEventListener("click", e => { e.stopPropagation(); toggleMatter(); });
+document.addEventListener("click", e => { if (!e.target.closest("#matterWrap")) toggleMatter(false); });
+const slug = s => (s || "luch").toLowerCase().replace(/[^a-zа-яё0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 40) || "luch";
+$("exportTD").addEventListener("click", async () => {
+  const s = active(); if (!s) return;
+  if (s.style.id === "media") { toast("Медиа-слой в TouchDesigner не экспортируется"); return; }
+  const sh = LuchSculpt.tdShader(s.style);
+  const zipped = LuchSculpt.zip([{ name: "luch_shader.glsl", data: sh }, { name: "build_luch.py", data: LuchSculpt.tdBuilder(sh, s.preset, s.preset.name) }, { name: "README.txt", data: LuchSculpt.tdReadme(s.preset.name) }]);
+  if (s.preset.layers.length) log("В TouchDesigner уходит основной стиль. Слои фьюжна экспортируются по одному: сделай их основой и экспортируй отдельно.", "warn");
+  if (!downloads) { toast("Сохранение файлов в этом окне недоступно"); return; }
+  offer(zipped, `luch-td-${slug(s.preset.name)}.zip`);
+});
+$("export3D").addEventListener("click", () => {
+  const s = active(); if (!s) return;
+  const st = s.style; if (!st.scene) { toast("3D-модель есть только у скульптур: режим «Скульптор» или «Случай»"); return; }
+  if (!downloads) { toast("Сохранение файлов в этом окне недоступно"); return; }
+  toast("Строю сетку поверхности…");
+  setTimeout(() => {
+    const fn = LuchSculpt.jsScene(st.scene, { bass: A.bass, mid: A.mid, high: A.high, level: A.level, beat: Clock.pulse }, t * (.15 + s.preset.params[0] * .9));
+    const m = LuchSculpt.mesh(fn, 104, 1.5);
+    if (!m.tris.length) { toast("В кадре нет замкнутой формы для сетки"); return; }
+    const name = slug(s.preset.name);
+    const readme = `ЛУЧ-3000: скульптура «${s.preset.name}»\n\n${name}.stl  сетка для 3D-печати, ~60 мм, ось Z вверх. Перед печатью проверь в слайсере (Bambu Studio, Cura, PrusaSlicer) и при необходимости почини сетку.\n${name}.ply  облако точек поверхности для лазерной гравировки внутри стекла (3D crystal engraving). Мастерские обычно принимают STL, OBJ или облако точек.\n\nФорма снята в момент экспорта: с текущей фазой движения и реакцией на звук.\nТреугольников: ${m.tris.length / 3}, точек: ${m.verts.length / 3}.\n`;
+    offer(LuchSculpt.zip([{ name: name + ".stl", data: LuchSculpt.toSTL(m) }, { name: name + ".ply", data: LuchSculpt.toPLY(m) }, { name: "README.txt", data: readme }]), `luch-3d-${name}.zip`);
+    log(`3D-модель «${s.preset.name}»: ${m.tris.length / 3} треугольников.`, "ok");
+  }, 30);
 });
 
 /* ================= keyboard ================= */
@@ -1104,6 +1213,6 @@ Store.init();
 setMode("pick");
 showPane("query");
 Media.init();
-window.LUCH = { engine: E, styles, makePreset, apply };
+window.LUCH = { engine: E, styles, makePreset, apply, randomScene, addSculpt };
 requestAnimationFrame(frame);
 })();

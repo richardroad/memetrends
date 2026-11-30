@@ -16,6 +16,8 @@ uniform float uP[8];
 uniform vec3 uPal[4];
 uniform sampler2D uAudio, uPrev;
 uniform vec3 uXf;
+uniform float uHolo;
+float gYaw=0.;
 in vec2 vUv;
 out vec4 fragColor;
 #define P0 uP[0]
@@ -40,7 +42,16 @@ float wave(float x){ return texture(uAudio,vec2(fract(x),.75)).r*2.-1.; }
 vec3 prev(vec2 uv){ return texture(uPrev,uv).rgb; }
 `;
 const STYLE_TAIL = `
-void main(){ vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y; p=rot(uXf.y)*p/max(uXf.x,.05); vec3 c=render(p); fragColor=vec4(clamp(c,0.,4.),1.); }`;
+vec2 holoMap(vec2 v, out float ok){
+  ok=1.; vec2 l; float ax=abs(v.x), ay=abs(v.y);
+  if(ay>=ax){ if(v.y>0.){ l=v; gYaw=0.; } else { l=-v; gYaw=3.14159; } }
+  else { if(v.x>0.){ l=vec2(-v.y,v.x); gYaw=1.5708; } else { l=vec2(v.y,-v.x); gYaw=-1.5708; } }
+  if(ax>.5||length(v)<.05) ok=0.;
+  l.y-=.27; return l/.42;
+}
+void main(){ vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;
+  if(uHolo>.5){ float ok; p=holoMap(p,ok); if(ok<.5){ fragColor=vec4(0.,0.,0.,1.); return; } }
+  p=rot(uXf.y)*p/max(uXf.x,.05); vec3 c=render(p); fragColor=vec4(clamp(c,0.,4.),1.); }`;
 
 const POST = `#version 300 es
 precision highp float;
@@ -217,7 +228,7 @@ void main(){
 const SCREEN = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
-uniform sampler2D uTex; uniform vec2 uRes; uniform float uScan, uTime, uMaster, uInvert, uMirror, uStrobe;
+uniform sampler2D uTex; uniform vec2 uRes; uniform float uScan, uTime, uMaster, uInvert, uMirror, uStrobe, uHoloOut;
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 void main(){
   vec2 uv=vUv; if(uMirror>.5) uv.x=uv.x<.5?uv.x:1.-uv.x;
@@ -228,6 +239,8 @@ void main(){
   c*=1.+uScan*.04*sin(uTime*50.);
   vec2 d=vUv-.5; c*=1.-dot(d,d)*.6;
   c+=(hash(vUv*uRes+fract(uTime)*37.)-.5)*.014;
+  if(uHoloOut>.5){ c=max(c-.035,0.)*1.04; }
+  if(uHoloOut>1.5){ vec2 q=(gl_FragCoord.xy-.5*uRes)/uRes.y; c*=smoothstep(.5,.495,length(q)); }
   o=vec4(c*uMaster*uStrobe,1.);
 }`;
 
@@ -328,7 +341,7 @@ class Engine {
     if (u.uAudio) this._bind(0, this.audioTex, u.uAudio);
     if (u.uPrev) this._bind(1, prevTex, u.uPrev);
     if (u.uMedia) { this._bind(2, this.mediaTex, u.uMedia); gl.uniform1f(u.uMediaAsp, this.mediaAsp); }
-    const xf = preset.xf || {}; gl.uniform3f(u.uXf, xf.zoom ?? 1, xf.spin ?? 0, 0);
+    const xf = preset.xf || {}; gl.uniform3f(u.uXf, xf.zoom ?? 1, xf.spin ?? 0, 0); gl.uniform1f(u.uHolo, this.holo === 1 && !this._thumbing ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   /** Draw one frame. a/b: {preset, prog}; x: crossfade 0..1; post: settings of the leading preset. */
@@ -384,12 +397,15 @@ class Engine {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.W, this.H); gl.useProgram(this.screen.p);
     this._bind(0, tex, u.uTex); gl.uniform2f(u.uRes, this.W, this.H);
     gl.uniform1f(u.uScan, scan); gl.uniform1f(u.uTime, s.realTime); gl.uniform1f(u.uMaster, master);
-    gl.uniform1f(u.uInvert, fx.invert ? 1 : 0); gl.uniform1f(u.uMirror, fx.mirror ? 1 : 0); gl.uniform1f(u.uStrobe, fx.strobe ?? 1);
+    gl.uniform1f(u.uHoloOut, this.holo || 0); gl.uniform1f(u.uInvert, fx.invert ? 1 : 0); gl.uniform1f(u.uMirror, fx.mirror ? 1 : 0); gl.uniform1f(u.uStrobe, fx.strobe ?? 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   clearFeedback() { const gl = this.gl; if (!this.T) return; for (const t of [this.T.f0, this.T.f1]) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); } }
   /** Render a still of a style into a 2D canvas (library thumbnails). */
   thumb(style, preset, s, w = 192, h = 108) {
+    this._thumbing = true; try { return this._thumb(style, preset, s, w, h); } finally { this._thumbing = false; }
+  }
+  _thumb(style, preset, s, w, h) {
     const prog = this.program(style); if (prog.error) return null;
     if (!this.thumbT) this.thumbT = this._target(w, h);
     this._style(prog, this.thumbT, s, preset, this.thumbT.tex);
