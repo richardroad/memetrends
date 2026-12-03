@@ -23,13 +23,13 @@ export default function RootLayout() {
     if (fontsLoaded) SplashScreen.hideAsync().catch(() => {});
   }, [fontsLoaded]);
 
-  if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: C.night }} />;
+  if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: C.night }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: C.bg }}>
       <AppProvider>
         <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.night }, animation: 'fade' }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'fade' }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="onboarding" />
           <Stack.Screen name="(tabs)" />
@@ -64,7 +64,7 @@ function IntroOverlay() {
 }
 
 const styles = StyleSheet.create({
-  intro: { backgroundColor: C.night, alignItems: 'center', justifyContent: 'center', zIndex: 10 },
+  intro: { backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', zIndex: 10 },
   word: { fontFamily: F.display, fontSize: 44, color: C.ink, marginTop: 22, letterSpacing: -1.5 },
   tag: { fontFamily: F.medium, fontSize: 15, color: C.mute, marginTop: 6 },
 });

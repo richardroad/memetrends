@@ -5,10 +5,11 @@ import Animated, { FadeIn, FadeInDown, FadeInRight, FadeOutLeft } from 'react-na
 
 import { LogoMark } from '@/brand/Logo';
 import { C, F, R } from '@/brand/theme';
+import { FoodAvatar } from '@/components/FoodAvatar';
 import { Icon } from '@/components/Icon';
 import { Bar, Button, Press, Screen, Txt, fmt, useCountUp } from '@/components/ui';
 import type { Goal, Profile } from '@/data/types';
-import { plan } from '@/lib/nutrition';
+import { FOOD_BY_ID, plan } from '@/lib/nutrition';
 import { useApp } from '@/lib/store';
 
 type Step = 'hello' | 'name' | 'goal' | 'body' | 'target' | 'activity' | 'calc' | 'result';
@@ -52,7 +53,7 @@ export default function Onboarding() {
               <Icon name="back" color={C.ink} size={20} />
             </Press>
             <View style={{ flex: 1 }}>
-              <Bar value={i / (flow.length - 3)} color={C.citrus} height={6} />
+              <Bar value={i / (flow.length - 3)} color={C.accent} height={6} />
             </View>
           </View>
         )}
@@ -97,7 +98,8 @@ export default function Onboarding() {
                   index={k}
                   title={t[`goal_${g}`]}
                   sub={t[`goal_${g}_d`]}
-                  emojiColor={[C.citrus, C.leaf, C.protein, C.berry][k]}
+                  emojiColor={[C.accent, C.leaf, C.protein, C.berry][k]}
+                  avatar={['apple', 'avocado', 'chicken', 'banana'][k]}
                   active={p.goal === g}
                   onPress={() => {
                     set({ goal: g, target: g === 'lose' ? Math.round(p.weight * 0.9) : g === 'gain' ? Math.round(p.weight * 1.06) : p.weight });
@@ -113,7 +115,7 @@ export default function Onboarding() {
               <View style={styles.seg}>
                 {(['m', 'f'] as const).map((s) => (
                   <Press key={s} outer={{ flex: 1 }} onPress={() => set({ sex: s })} style={[styles.segItem, p.sex === s && styles.segOn]}>
-                    <Txt style={{ fontFamily: F.semi, color: p.sex === s ? C.night : C.ink }}>{s === 'm' ? t.male : t.female}</Txt>
+                    <Txt style={{ fontFamily: F.semi, color: p.sex === s ? C.bg : C.ink }}>{s === 'm' ? t.male : t.female}</Txt>
                   </Press>
                 ))}
               </View>
@@ -130,7 +132,7 @@ export default function Onboarding() {
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 {[[0.25, t.pace_soft], [0.5, t.pace_opt], [0.75, t.pace_fast]].map(([v, l]) => (
                   <Press key={String(v)} outer={{ flex: 1 }} onPress={() => set({ pace: v as number })} style={[styles.paceCard, p.pace === v && styles.cardOn]}>
-                    <Txt v="num" color={p.pace === v ? C.citrusHi : C.ink}>{String(v).replace('.', lang === 'ru' ? ',' : '.')}</Txt>
+                    <Txt v="num" color={p.pace === v ? C.accentHi : C.ink}>{String(v).replace('.', lang === 'ru' ? ',' : '.')}</Txt>
                     <Txt v="small">{t.perWeek}</Txt>
                     <Txt style={{ fontFamily: F.semi, fontSize: 13, marginTop: 4 }} numberOfLines={1} adjustsFontSizeToFit>{l as string}</Txt>
                   </Press>
@@ -147,7 +149,7 @@ export default function Onboarding() {
                   index={k}
                   title={ti as string}
                   sub={d as string}
-                  emojiColor={[C.faint, C.leaf, C.citrusHi, C.citrus][k]}
+                  emojiColor={[C.faint, C.leaf, C.accentHi, C.accent][k]}
                   dots={k + 1}
                   active={p.activity === v}
                   onPress={() => {
@@ -180,17 +182,17 @@ function Body({ title, sub, children, footer }: { title: string; sub?: string; c
   );
 }
 
-function Option({ title, sub, active, onPress, index, emojiColor, dots }: { title: string; sub: string; active: boolean; onPress: () => void; index: number; emojiColor: string; dots?: number }) {
+function Option({ title, sub, active, onPress, index, emojiColor, dots, avatar }: { title: string; sub: string; active: boolean; onPress: () => void; index: number; emojiColor: string; dots?: number; avatar?: string }) {
   return (
     <Animated.View entering={FadeInDown.delay(80 + index * 70).springify().damping(16)}>
       <Press onPress={onPress} style={[styles.option, active && styles.cardOn]}>
-        <View style={[styles.optDot, { backgroundColor: emojiColor }]}>
+        {avatar ? <FoodAvatar id={avatar} color={FOOD_BY_ID[avatar]?.color ?? emojiColor} size={52} /> : <View style={[styles.optDot, { backgroundColor: emojiColor }]}>
           {dots ? (
             <View style={{ flexDirection: 'row', gap: 2 }}>
-              {Array.from({ length: dots }, (_, k) => <View key={k} style={{ width: 4, height: 10 + k * 3, borderRadius: 2, backgroundColor: C.night }} />)}
+              {Array.from({ length: dots }, (_, k) => <View key={k} style={{ width: 4, height: 10 + k * 3, borderRadius: 2, backgroundColor: C.bg }} />)}
             </View>
           ) : null}
-        </View>
+        </View>}
         <View style={{ flex: 1 }}>
           <Txt v="h3">{title}</Txt>
           <Txt v="small">{sub}</Txt>
@@ -263,7 +265,7 @@ function Result({ p, onDone }: { p: Profile; onDone: () => void }) {
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
         <Animated.View entering={FadeIn.duration(500)}>
-          <Txt v="label" color={C.citrusHi}>{t.yourPlan}, {p.name.trim()}</Txt>
+          <Txt v="label" color={C.accentHi}>{t.yourPlan}, {p.name.trim()}</Txt>
           <Txt style={{ fontFamily: F.display, fontSize: 68, lineHeight: 76, color: C.ink, letterSpacing: -3 }}>{fmt(kcal)}</Txt>
           <Txt v="label">{t.perDay}</Txt>
         </Animated.View>
@@ -303,18 +305,18 @@ function Result({ p, onDone }: { p: Profile; onDone: () => void }) {
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 6 },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(241,248,243,0.08)' },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(246,239,230,0.08)' },
   hello: { flex: 1 },
   lang: { alignSelf: 'flex-end', margin: 16, paddingVertical: 8, paddingHorizontal: 14, borderRadius: R.pill, borderWidth: 1, borderColor: C.line },
-  nameInput: { fontFamily: F.display, fontSize: 34, color: C.ink, borderBottomWidth: 2, borderBottomColor: C.citrus, paddingVertical: 10 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: R.l, backgroundColor: C.moss, borderWidth: 1.5, borderColor: C.line },
-  cardOn: { borderColor: C.citrus, backgroundColor: C.mossHi },
+  nameInput: { fontFamily: F.display, fontSize: 34, color: C.ink, borderBottomWidth: 2, borderBottomColor: C.accent, paddingVertical: 10 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: R.l, backgroundColor: C.card, borderWidth: 1.5, borderColor: C.line },
+  cardOn: { borderColor: C.accent, backgroundColor: C.cardHi },
   optDot: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  seg: { flexDirection: 'row', backgroundColor: C.moss, borderRadius: R.pill, padding: 4, borderWidth: 1, borderColor: C.line },
+  seg: { flexDirection: 'row', backgroundColor: C.card, borderRadius: R.pill, padding: 4, borderWidth: 1, borderColor: C.line },
   segItem: { flex: 1, paddingVertical: 12, borderRadius: R.pill, alignItems: 'center' },
-  segOn: { backgroundColor: C.citrusHi },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.moss, borderRadius: R.l, padding: 14, borderWidth: 1, borderColor: C.line },
+  segOn: { backgroundColor: C.accentHi },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: R.l, padding: 14, borderWidth: 1, borderColor: C.line },
   stepNum: { fontFamily: F.display, fontSize: 30, color: C.ink, textAlign: 'center', minWidth: 70, padding: 0 },
-  paceCard: { flex: 1, padding: 14, borderRadius: R.m, backgroundColor: C.moss, borderWidth: 1.5, borderColor: C.line, gap: 2 },
-  resultCard: { backgroundColor: C.moss, borderRadius: R.l, padding: 18, gap: 14, borderWidth: 1, borderColor: C.line },
+  paceCard: { flex: 1, padding: 14, borderRadius: R.m, backgroundColor: C.card, borderWidth: 1.5, borderColor: C.line, gap: 2 },
+  resultCard: { backgroundColor: C.card, borderRadius: R.l, padding: 18, gap: 14, borderWidth: 1, borderColor: C.line },
 });

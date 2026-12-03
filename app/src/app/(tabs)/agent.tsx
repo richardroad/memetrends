@@ -4,13 +4,15 @@ import Animated, { FadeInDown, FadeInUp, useAnimatedStyle, useSharedValue, withD
 
 import { LogoMark } from '@/brand/Logo';
 import { BRAND, C, F, R } from '@/brand/theme';
+import { FoodAvatar } from '@/components/FoodAvatar';
 import { Icon } from '@/components/Icon';
+import type { Food } from '@/data/types';
 import { Chip, Press, Screen, Txt } from '@/components/ui';
 import { FOODS } from '@/data/foods';
 import { parseLog, plan, totals } from '@/lib/nutrition';
 import { useApp } from '@/lib/store';
 
-type Msg = { id: number; from: 'me' | 'agent'; text: string; accent?: string };
+type Msg = { id: number; from: 'me' | 'agent'; text: string; food?: Food };
 
 /**
  * The agent. For the MVP skeleton it answers with local rules (logging, food facts, remaining budget).
@@ -39,7 +41,7 @@ export default function Agent() {
     if (asksAbout) {
       const words: string[] = s.match(/[a-zа-я]+/g) ?? [];
       const f = FOODS.find((x) => x.aliases.some((a) => (a[0] === '=' ? words.includes(a.slice(1)) : words.some((w) => w.startsWith(a)))));
-      if (f) return [{ id: id(), from: 'agent', text: `${app.name(f)} — ${f.kcal} ${t.kcal} / 100 ${t.g}.\n${lang === 'ru' ? f.benefitRu : f.benefitEn}`, accent: f.color }];
+      if (f) return [{ id: id(), from: 'agent', text: `${app.name(f)} — ${f.kcal} ${t.kcal} / 100 ${t.g}.\n${lang === 'ru' ? f.benefitRu : f.benefitEn}`, food: f }];
     }
     if (/сколько|осталось|остаток|left|remain|how much/.test(s) && pl) {
       const left = Math.round(pl.target + tt.burned - tt.kcal);
@@ -53,7 +55,7 @@ export default function Agent() {
         const kcal = r.foods.reduce((a, x) => a + (x.food.kcal * x.g) / 100, 0);
         out.push({ id: id(), from: 'agent', text: t.agentLogged(r.foods.map((x) => `${app.name(x.food).toLowerCase()} ${x.g} ${t.g}`).join(', '), Math.round(kcal)) });
         const star = [...r.foods].sort((a, b) => b.food.score - a.food.score)[0].food;
-        out.push({ id: id(), from: 'agent', text: `${t.agentFact} ${lang === 'ru' ? star.benefitRu : star.benefitEn}${r.discovered ? `\n${t.agentNew(r.discovered)}` : ''}`, accent: star.color });
+        out.push({ id: id(), from: 'agent', text: `${t.agentFact} ${lang === 'ru' ? star.benefitRu : star.benefitEn}${r.discovered ? `\n${t.agentNew(r.discovered)}` : ''}`, food: star });
       }
       r.acts.forEach((a) => {
         const kcal = Math.round(((a.act.met - 1) * (profile?.weight ?? 75) * a.min) / 60);
@@ -97,8 +99,8 @@ export default function Agent() {
         <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, gap: 8, paddingBottom: 20 }}>
           {msgs.map((m) => (
             <Animated.View key={m.id} entering={(m.from === 'me' ? FadeInUp : FadeInDown).springify().damping(16)} style={[styles.bubble, m.from === 'me' ? styles.me : styles.agent]}>
-              {m.accent && <View style={[styles.accent, { backgroundColor: m.accent }]} />}
-              <Txt style={{ color: m.from === 'me' ? C.night : C.ink, flexShrink: 1 }}>{m.text}</Txt>
+              {m.food && <FoodAvatar id={m.food.id} color={m.food.color} size={40} />}
+              <Txt style={{ color: m.from === 'me' ? C.bg : C.ink, flexShrink: 1 }}>{m.text}</Txt>
             </Animated.View>
           ))}
           {typing && <Typing />}
@@ -111,7 +113,7 @@ export default function Agent() {
         <View style={styles.inputRow}>
           <TextInput value={text} onChangeText={setText} onSubmitEditing={() => send()} placeholder={t.agentPh} placeholderTextColor={C.faint} style={styles.input} returnKeyType="send" />
           <Press onPress={() => send()} style={styles.send}>
-            <Icon name="send" color={C.night} size={20} />
+            <Icon name="send" color={C.bg} size={20} />
           </Press>
         </View>
       </KeyboardAvoidingView>
@@ -138,11 +140,10 @@ function Dot({ i }: { i: number }) {
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line },
   bubble: { maxWidth: '86%', paddingHorizontal: 15, paddingVertical: 11, borderRadius: 20, flexDirection: 'row', gap: 10 },
-  me: { alignSelf: 'flex-end', backgroundColor: C.citrusHi, borderBottomRightRadius: 6 },
-  agent: { alignSelf: 'flex-start', backgroundColor: C.moss, borderBottomLeftRadius: 6, borderWidth: 1, borderColor: C.line },
-  accent: { width: 4, borderRadius: 2 },
-  inputRow: { flexDirection: 'row', alignItems: 'center', margin: 14, marginBottom: 110, backgroundColor: C.moss, borderRadius: R.pill, borderWidth: 1, borderColor: C.line, paddingLeft: 18, padding: 6 },
+  me: { alignSelf: 'flex-end', backgroundColor: C.accentHi, borderBottomRightRadius: 6 },
+  agent: { alignSelf: 'flex-start', backgroundColor: C.card, borderBottomLeftRadius: 6, borderWidth: 1, borderColor: C.line },
+  inputRow: { flexDirection: 'row', alignItems: 'center', margin: 14, marginBottom: 110, backgroundColor: C.card, borderRadius: R.pill, borderWidth: 1, borderColor: C.line, paddingLeft: 18, padding: 6 },
   input: { flex: 1, fontFamily: F.body, fontSize: 16, color: C.ink, paddingVertical: 10 },
-  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.citrus, alignItems: 'center', justifyContent: 'center' },
+  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
 });
 

@@ -19,11 +19,11 @@ export function Ring({ eaten, budget, size = 240, label, overLabel }: { eaten: n
       <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
         <Defs>
           <LinearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={over ? C.tomato : C.citrusHi} />
-            <Stop offset="1" stopColor={over ? '#FF8A6E' : C.citrus} />
+            <Stop offset="0" stopColor={over ? C.tomato : C.accentHi} />
+            <Stop offset="1" stopColor={over ? '#FF8A6E' : C.accent} />
           </LinearGradient>
         </Defs>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(241,248,243,0.09)" strokeWidth={sw} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(246,239,230,0.09)" strokeWidth={sw} fill="none" />
         {frac > 0.005 && <Circle
           cx={size / 2}
           cy={size / 2}

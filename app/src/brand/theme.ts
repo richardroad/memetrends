@@ -1,4 +1,5 @@
-// Eatlas brand tokens. One branded dark theme for the MVP: deep forest + citrus.
+// Eatlas brand tokens. Premium dark: warm obsidian + champagne/amber.
+// Colourful food characters sit on it like jewels on velvet.
 export const BRAND = {
   name: 'Eatlas',
   agentRu: 'Атлас',
@@ -6,24 +7,27 @@ export const BRAND = {
 };
 
 export const C = {
-  night: '#062019', // deepest background
-  forest: '#0B3A2C', // main background
-  moss: '#114836', // cards
-  mossHi: '#185A44', // pressed / selected cards
-  line: 'rgba(233,246,238,0.12)',
-  ink: '#F1F8F3', // main text
-  mute: 'rgba(241,248,243,0.62)',
-  faint: 'rgba(241,248,243,0.38)',
-  citrus: '#FF8A1F', // brand accent
-  citrusHi: '#FFB547',
-  pith: '#FFE7C2',
-  leaf: '#45C97A',
-  tomato: '#FF5D43',
-  berry: '#7C8CFF',
-  protein: '#FF6B4A',
-  fat: '#FFC13B',
-  carb: '#5DB4FF',
+  bg: '#0B0A09', // deepest background
+  bg2: '#17130F', // top of the background gradient (warm glow)
+  card: '#1C1915', // cards
+  cardHi: '#28231D', // pressed / selected cards
+  line: 'rgba(255,236,210,0.09)',
+  ink: '#F7F0E6', // ivory text
+  mute: 'rgba(247,240,230,0.6)',
+  faint: 'rgba(247,240,230,0.36)',
+  accent: '#F59A3E', // amber
+  accentHi: '#FFD39A', // champagne
+  cream: '#FFE9CC',
+  leaf: '#8FD9A8', // success, burned kcal
+  tomato: '#FF6B57', // over budget, treats
+  berry: '#A99BFF',
+  protein: '#FF7A5C',
+  fat: '#FFC85A',
+  carb: '#7CC4FF',
 };
+
+/** Gradient used for primary buttons and the logo glow. */
+export const ACCENT_GRADIENT = ['#FFC98A', '#F59A3E', '#E2702A'] as const;
 
 export const F = {
   display: 'Unbounded_700Bold',

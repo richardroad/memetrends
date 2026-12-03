@@ -6,6 +6,6 @@ import { useApp } from '@/lib/store';
 
 export default function Entry() {
   const { ready, profile } = useApp();
-  if (!ready) return <View style={{ flex: 1, backgroundColor: C.night }} />;
+  if (!ready) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
   return <Redirect href={profile ? '/(tabs)' : '/onboarding'} />;
 }

@@ -52,14 +52,14 @@ export default function Progress() {
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Txt v="small">{t.target} · {date}</Txt>
-                <Txt v="h2" color={C.citrusHi}>{profile.target} {t.kg}</Txt>
+                <Txt v="h2" color={C.accentHi}>{profile.target} {t.kg}</Txt>
               </View>
             </View>
             <Svg width={chartW} height={chartH}>
               <Defs>
                 <LinearGradient id="a" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor={C.citrus} stopOpacity={0.35} />
-                  <Stop offset="1" stopColor={C.citrus} stopOpacity={0} />
+                  <Stop offset="0" stopColor={C.accent} stopOpacity={0.35} />
+                  <Stop offset="1" stopColor={C.accent} stopOpacity={0} />
                 </LinearGradient>
               </Defs>
               {ticks.map((v) => (
@@ -69,8 +69,8 @@ export default function Progress() {
                 <SvgText fontFamily={F.medium} key={`t${v}`} x={m.l - 6} y={Y(v) + 4} fill={C.faint} fontSize={11} textAnchor="end">{v}</SvgText>
               ))}
               <Path d={area} fill="url(#a)" />
-              <Line x1={m.l} x2={chartW - m.r} y1={Y(profile.target)} y2={Y(profile.target)} stroke={C.citrusHi} strokeDasharray="4 5" />
-              <Path d={planPath} stroke={C.citrus} strokeWidth={3.5} strokeLinecap="round" fill="none" />
+              <Line x1={m.l} x2={chartW - m.r} y1={Y(profile.target)} y2={Y(profile.target)} stroke={C.accentHi} strokeDasharray="4 5" />
+              <Path d={planPath} stroke={C.accent} strokeWidth={3.5} strokeLinecap="round" fill="none" />
               {pts.map((p, i) => <Circle key={i} cx={X(p.x)} cy={Y(p.y)} r={4.5} fill={C.ink} />)}
               <SvgText fontFamily={F.medium} x={X(0)} y={chartH - 6} fill={C.faint} fontSize={11} textAnchor="middle">{lang === 'ru' ? 'сейчас' : 'now'}</SvgText>
               <SvgText fontFamily={F.medium} x={X(end)} y={chartH - 6} fill={C.faint} fontSize={11} textAnchor="end">+{Math.ceil(end)} {t.weeksShort}</SvgText>
@@ -94,8 +94,8 @@ export default function Progress() {
         <Animated.View entering={FadeInDown.delay(120).springify()} style={{ flexDirection: 'row', gap: 12 }}>
           <Card style={{ flex: 1, gap: 8 }}>
             <Txt v="small">{t.levelW}</Txt>
-            <Txt style={{ fontFamily: F.display, fontSize: 40, color: C.citrusHi }}>{lv.lvl}</Txt>
-            <Bar value={lv.progress} color={C.citrusHi} height={6} />
+            <Txt style={{ fontFamily: F.display, fontSize: 40, color: C.accentHi }}>{lv.lvl}</Txt>
+            <Bar value={lv.progress} color={C.accentHi} height={6} />
             <Txt v="small">{app.xp} XP</Txt>
           </Card>
           <Card style={{ flex: 1, gap: 8 }}>
@@ -120,6 +120,6 @@ export default function Progress() {
 }
 
 const styles = StyleSheet.create({
-  input: { width: 100, fontFamily: F.display, fontSize: 20, color: C.ink, backgroundColor: 'rgba(241,248,243,0.06)', borderRadius: R.pill, paddingHorizontal: 18, borderWidth: 1, borderColor: C.line, textAlign: 'center' },
+  input: { width: 100, fontFamily: F.display, fontSize: 20, color: C.ink, backgroundColor: 'rgba(246,239,230,0.06)', borderRadius: R.pill, paddingHorizontal: 18, borderWidth: 1, borderColor: C.line, textAlign: 'center' },
   link: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: R.pill, borderWidth: 1, borderColor: C.line },
 });

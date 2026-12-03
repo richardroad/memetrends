@@ -4,6 +4,7 @@ import { FlatList, ScrollView, StyleSheet, TextInput, View, useWindowDimensions 
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { C, F, R } from '@/brand/theme';
+import { FoodAvatar } from '@/components/FoodAvatar';
 import { Bar, Chip, Press, Screen, Txt } from '@/components/ui';
 import { FOODS } from '@/data/foods';
 import type { Food } from '@/data/types';
@@ -40,7 +41,7 @@ export default function Atlas() {
           <View style={{ gap: 14, marginBottom: 4 }}>
             <Txt v="h1">{t.tabAtlas}</Txt>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ flex: 1 }}><Bar value={seen.length / FOODS.length} color={C.citrus} height={8} /></View>
+              <View style={{ flex: 1 }}><Bar value={seen.length / FOODS.length} color={C.accent} height={8} /></View>
               <Txt v="label" color={C.ink}>{seen.length}/{FOODS.length}</Txt>
             </View>
             <TextInput value={q} onChangeText={setQ} placeholder={t.search} placeholderTextColor={C.faint} style={styles.search} />
@@ -62,14 +63,14 @@ function FoodCard({ f, index, title, opened, kcal }: { f: Food; index: number; t
   return (
     <Animated.View entering={FadeInDown.delay(Math.min(index, 12) * 40).springify().damping(16)} style={{ flex: 1 }}>
       <Press onPress={() => router.push(`/food/${f.id}`)} style={styles.card}>
-        <View style={[styles.disc, { backgroundColor: f.color }, !opened && styles.unseen]}>
-          <View style={styles.shine} />
+        <View style={[styles.avatar, !opened && styles.unseen]}>
+          <FoodAvatar id={f.id} color={f.color} size={76} />
         </View>
         <Txt style={{ fontFamily: F.semi, fontSize: 15 }} numberOfLines={2}>{title}</Txt>
         <Txt v="small">{f.kcal} {kcal}</Txt>
         <View style={{ flexDirection: 'row', gap: 3 }}>
           {[1, 2, 3, 4, 5].map((i) => (
-            <View key={i} style={[styles.dot, i <= f.score && { backgroundColor: f.score >= 4 ? C.leaf : f.score >= 3 ? C.citrusHi : C.tomato }]} />
+            <View key={i} style={[styles.dot, i <= f.score && { backgroundColor: f.score >= 4 ? C.leaf : f.score >= 3 ? C.accentHi : C.tomato }]} />
           ))}
         </View>
       </Press>
@@ -78,10 +79,9 @@ function FoodCard({ f, index, title, opened, kcal }: { f: Food; index: number; t
 }
 
 const styles = StyleSheet.create({
-  search: { fontFamily: F.body, fontSize: 16, color: C.ink, backgroundColor: C.moss, borderRadius: R.pill, paddingHorizontal: 18, paddingVertical: 13, borderWidth: 1, borderColor: C.line },
-  card: { backgroundColor: C.moss, borderRadius: R.l, padding: 14, gap: 6, borderWidth: 1, borderColor: C.line, minHeight: 168 },
-  disc: { width: 56, height: 56, borderRadius: 28, marginBottom: 6, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.14)' },
-  shine: { position: 'absolute', width: 20, height: 12, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.35)', top: 9, left: 10, transform: [{ rotate: '-30deg' }] },
-  unseen: { opacity: 0.35 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(241,248,243,0.14)' },
+  search: { fontFamily: F.body, fontSize: 16, color: C.ink, backgroundColor: C.card, borderRadius: R.pill, paddingHorizontal: 18, paddingVertical: 13, borderWidth: 1, borderColor: C.line },
+  card: { backgroundColor: C.card, borderRadius: R.l, padding: 14, gap: 6, borderWidth: 1, borderColor: C.line, minHeight: 168 },
+  avatar: { alignSelf: 'center', marginBottom: 4 },
+  unseen: { opacity: 0.4 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(246,239,230,0.14)' },
 });

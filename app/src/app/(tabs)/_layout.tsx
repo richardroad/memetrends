@@ -9,7 +9,7 @@ import { useApp } from '@/lib/store';
 
 export default function TabsLayout() {
   return (
-    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: C.night } }} tabBar={(props) => <TabBar {...props} />}>
+    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: C.bg } }} tabBar={(props) => <TabBar {...props} />}>
       <Tabs.Screen name="index" />
       <Tabs.Screen name="atlas" />
       <Tabs.Screen name="agent" />
@@ -37,7 +37,7 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
           return (
             <Press key={route.key} onPress={() => !focused && navigateToTab(route.key)} style={styles.item} outer={{ flex: 1 }} scaleTo={0.88}>
               <View style={[styles.iconWrap, agent && styles.agent, focused && !agent && styles.iconOn]}>
-                <Icon name={icon} color={agent ? C.night : focused ? C.citrusHi : C.mute} size={22} />
+                <Icon name={icon} color={agent ? C.bg : focused ? C.accentHi : C.mute} size={22} />
               </View>
               <Txt style={[styles.label, focused && { color: C.ink }]}>{label}</Txt>
             </Press>
@@ -50,10 +50,10 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14 },
-  bar: { flexDirection: 'row', backgroundColor: 'rgba(9,44,34,0.97)', borderRadius: 30, paddingVertical: 8, borderWidth: 1, borderColor: C.line, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 20, shadowOffset: { width: 0, height: 8 } },
+  bar: { flexDirection: 'row', backgroundColor: 'rgba(24,21,18,0.96)', borderRadius: 30, paddingVertical: 8, borderWidth: 1, borderColor: C.line, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 20, shadowOffset: { width: 0, height: 8 } },
   item: { flex: 1, alignItems: 'center', gap: 2 },
   iconWrap: { width: 46, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  iconOn: { backgroundColor: 'rgba(255,181,71,0.14)' },
-  agent: { backgroundColor: C.citrus },
+  iconOn: { backgroundColor: 'rgba(255,200,140,0.14)' },
+  agent: { backgroundColor: C.accent },
   label: { fontFamily: F.semi, fontSize: 11, color: C.mute },
 });

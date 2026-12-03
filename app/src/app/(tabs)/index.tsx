@@ -5,6 +5,7 @@ import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated'
 
 import { LogoMark } from '@/brand/Logo';
 import { C, F, R } from '@/brand/theme';
+import { FoodAvatar } from '@/components/FoodAvatar';
 import { Icon } from '@/components/Icon';
 import { Ring } from '@/components/Ring';
 import { Bar, Card, Press, Screen, Txt, fmt } from '@/components/ui';
@@ -38,7 +39,7 @@ export default function Today() {
             <Txt v="h1">{profile.name}</Txt>
           </View>
           <View style={styles.lvl}>
-            <Txt style={{ fontFamily: F.display, fontSize: 18, color: C.night }}>{lv.lvl}</Txt>
+            <Txt style={{ fontFamily: F.display, fontSize: 18, color: C.bg }}>{lv.lvl}</Txt>
           </View>
         </Animated.View>
 
@@ -68,7 +69,7 @@ export default function Today() {
         <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.input}>
           <TextInput value={text} onChangeText={setText} onSubmitEditing={submit} placeholder={t.logPh} placeholderTextColor={C.faint} style={styles.inputText} returnKeyType="send" />
           <Press onPress={submit} style={styles.send}>
-            <Icon name="send" color={C.night} size={20} />
+            <Icon name="send" color={C.bg} size={20} />
           </Press>
         </Animated.View>
 
@@ -94,7 +95,7 @@ export default function Today() {
           return (
             <Animated.View key={`${it.id}-${it.at}-${i}`} entering={FadeInDown.springify()} layout={LinearTransition}>
               <Press onPress={() => router.push(`/food/${f.id}`)} style={styles.entry} scaleTo={0.98}>
-                <View style={[styles.disc, { backgroundColor: f.color }]} />
+                <FoodAvatar id={f.id} color={f.color} size={40} />
                 <View style={{ flex: 1 }}>
                   <Txt style={{ fontFamily: F.semi }}>{name(f)}</Txt>
                   <Txt v="small">{it.g} {t.g} · {t.protein.toLowerCase()} {Math.round((f.p * it.g) / 100)} {t.g}</Txt>
@@ -109,7 +110,7 @@ export default function Today() {
         })}
         {today.acts.map((a, i) => (
           <Animated.View key={`a-${a.at}-${i}`} entering={FadeInDown.springify()} layout={LinearTransition} style={styles.entry}>
-            <View style={[styles.disc, { backgroundColor: C.carb }]} />
+            <View style={styles.actIcon}><Icon name="progress" color={C.carb} size={20} /></View>
             <View style={{ flex: 1 }}>
               <Txt style={{ fontFamily: F.semi }}>{name(ACT_BY_ID[a.id])}</Txt>
               <Txt v="small">{a.min} {t.min}</Txt>
@@ -128,15 +129,15 @@ export default function Today() {
 const styles = StyleSheet.create({
   scroll: { padding: 18, paddingBottom: 130, gap: 14 },
   head: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
-  lvl: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.citrusHi, alignItems: 'center', justifyContent: 'center' },
+  lvl: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.accentHi, alignItems: 'center', justifyContent: 'center' },
   row3: { flexDirection: 'row', alignSelf: 'stretch', marginTop: 18, marginBottom: 14 },
   macro: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  input: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.moss, borderRadius: R.pill, borderWidth: 1, borderColor: C.line, paddingLeft: 18, padding: 6 },
+  input: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: R.pill, borderWidth: 1, borderColor: C.line, paddingLeft: 18, padding: 6 },
   inputText: { flex: 1, fontFamily: F.body, fontSize: 16, color: C.ink, paddingVertical: 10 },
-  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.citrus, alignItems: 'center', justifyContent: 'center' },
+  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   statsRow: { flexDirection: 'row', gap: 10 },
-  stat: { flex: 1, backgroundColor: 'rgba(241,248,243,0.05)', borderRadius: R.m, padding: 12, gap: 2 },
-  entry: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, backgroundColor: C.moss, borderRadius: R.m, borderWidth: 1, borderColor: C.line },
-  disc: { width: 30, height: 30, borderRadius: 15 },
+  stat: { flex: 1, backgroundColor: 'rgba(246,239,230,0.05)', borderRadius: R.m, padding: 12, gap: 2 },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, backgroundColor: C.card, borderRadius: R.m, borderWidth: 1, borderColor: C.line },
+  actIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(124,196,255,0.12)' },
   x: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
 });

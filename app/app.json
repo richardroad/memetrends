@@ -13,7 +13,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#062019",
+        "backgroundColor": "#0B0A09",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -30,7 +30,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#062019",
+          "backgroundColor": "#0B0A09",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 140
         }
@@ -40,6 +40,6 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#062019"
+    "backgroundColor": "#0B0A09"
   }
 }

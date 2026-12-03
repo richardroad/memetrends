@@ -5,7 +5,7 @@ import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextP
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming, Easing } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { C, F, R } from '@/brand/theme';
+import { ACCENT_GRADIENT, C, F, R } from '@/brand/theme';
 
 export const tap = () => {
   if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
@@ -18,7 +18,7 @@ export function Txt({ v = 'body', color, style, ...rest }: TxtProps) {
 
 export function Screen({ children, scroll = true, style }: { children: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle> }) {
   return (
-    <LinearGradient colors={[C.forest, C.night]} style={{ flex: 1 }} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }}>
+    <LinearGradient colors={['#241A12', C.bg2, C.bg, C.bg]} locations={[0, 0.22, 0.6, 1]} style={{ flex: 1 }} start={{ x: 0.2, y: 0 }} end={{ x: 0.5, y: 1 }}>
       <SafeAreaView edges={['top', 'left', 'right']} style={[{ flex: 1 }, style]}>
         {children}
       </SafeAreaView>
@@ -47,6 +47,7 @@ export function Press({
 export function Button({ title, onPress, disabled, ghost }: { title: string; onPress?: () => void; disabled?: boolean; ghost?: boolean }) {
   return (
     <Press onPress={onPress} disabled={disabled} style={[styles.btn, ghost && styles.btnGhost]}>
+      {!ghost && <LinearGradient colors={ACCENT_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
       <Txt style={[styles.btnTxt, ghost && { color: C.ink }]}>{title}</Txt>
     </Press>
   );
@@ -59,7 +60,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 export function Chip({ label, active, onPress }: { label: string; active?: boolean; onPress?: () => void }) {
   return (
     <Press onPress={onPress} style={[styles.chip, active && styles.chipOn]}>
-      <Txt v="small" color={active ? C.night : C.ink} style={{ fontFamily: F.semi }}>{label}</Txt>
+      <Txt v="small" color={active ? C.bg : C.ink} style={{ fontFamily: F.semi }}>{label}</Txt>
     </Press>
   );
 }
@@ -73,7 +74,7 @@ export function Bar({ value, color, height = 10, delay = 0 }: { value: number; c
   }, [value, delay, w]);
   const st = useAnimatedStyle(() => ({ width: `${w.value * 100}%` }));
   return (
-    <View style={{ height, borderRadius: height / 2, backgroundColor: 'rgba(241,248,243,0.1)', overflow: 'hidden' }}>
+    <View style={{ height, borderRadius: height / 2, backgroundColor: 'rgba(246,239,230,0.1)', overflow: 'hidden' }}>
       <Animated.View style={[{ height, borderRadius: height / 2, backgroundColor: color }, st]} />
     </View>
   );
@@ -109,10 +110,10 @@ const styles = StyleSheet.create({
   small: { fontFamily: F.medium, fontSize: 13, lineHeight: 18, color: C.mute },
   label: { fontFamily: F.semi, fontSize: 14, lineHeight: 19, color: C.mute },
   num: { fontFamily: F.display, fontSize: 20, color: C.ink, fontVariant: ['tabular-nums'] } as TextStyle,
-  btn: { backgroundColor: C.citrus, borderRadius: R.pill, paddingVertical: 17, alignItems: 'center', shadowColor: C.citrus, shadowOpacity: 0.4, shadowRadius: 18, shadowOffset: { width: 0, height: 6 } },
+  btn: { backgroundColor: C.accent, borderRadius: R.pill, paddingVertical: 17, alignItems: 'center', overflow: 'hidden', shadowColor: C.accent, shadowOpacity: 0.4, shadowRadius: 18, shadowOffset: { width: 0, height: 6 } },
   btnGhost: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: C.line, shadowOpacity: 0 },
-  btnTxt: { fontFamily: F.bold, fontSize: 17, color: C.night },
-  card: { backgroundColor: C.moss, borderRadius: R.l, padding: 18, borderWidth: 1, borderColor: C.line },
-  chip: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: R.pill, borderWidth: 1, borderColor: C.line, backgroundColor: 'rgba(241,248,243,0.05)' },
-  chipOn: { backgroundColor: C.citrusHi, borderColor: C.citrusHi },
+  btnTxt: { fontFamily: F.bold, fontSize: 17, color: '#1A0F05' },
+  card: { backgroundColor: C.card, borderRadius: R.l, padding: 18, borderWidth: 1, borderColor: C.line },
+  chip: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: R.pill, borderWidth: 1, borderColor: C.line, backgroundColor: 'rgba(246,239,230,0.05)' },
+  chipOn: { backgroundColor: C.accentHi, borderColor: C.accentHi },
 });
