@@ -2,6 +2,8 @@
 
 ![Экраны](docs/screens.png)
 
+Видео с анимациями: [docs/eatlas-demo.mp4](docs/eatlas-demo.mp4)
+
 Каркас на Expo (SDK 58, React Native, Expo Router). Один код для iOS, Android и веба.
 
 ## Запуск на телефоне
