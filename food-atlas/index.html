@@ -1,0 +1,594 @@
+<title>Атлас еды</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;800&display=swap">
+<style>
+/* VOICE everyday: calm, appetising, a little playful (levels, streak, collection)
+   IDEA a printed produce field guide: every food is a colour swatch in a big atlas you fill in by eating
+   PICTURE today: a calorie ring that fills as you log; atlas: grid of food swatches; plan: weight curve to the goal
+   COLOUR white ground, deep forest band, leaf green leads, tomato for warnings/cheat, citrus for fat
+   TYPE Onest 800 display + Onest text (Cyrillic + Latin)
+   LAYOUT laptop: forest header with level/streak, tab row, two columns (picture | log); phone: stacked, picture first */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b130e);--ink:light-dark(#10251a,#e6efe8);--mut:light-dark(#566a5e,#97aa9e);
+--line:light-dark(#dde6df,#223328);--panel:light-dark(#f2f7f1,#111d16);--deep:light-dark(#0f3d2a,#0e2a1d);--onDeep:#eaf5ec;
+--leaf:light-dark(#2b8a3e,#52c46f);--tom:light-dark(#cf361c,#ff6d50);--cit:light-dark(#c98f00,#ffc93c);--carb:light-dark(#2f6fb5,#6aa8ee)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Onest,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+button,input,select{font:inherit;color:inherit}
+.top{background:var(--deep);color:var(--onDeep);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 22px);padding-bottom:18px}
+.top .wrap{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-end;justify-content:space-between}
+h1{font-weight:800;font-size:clamp(32px,4.4vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0}
+.sub{margin:6px 0 0;opacity:.78;font-size:15px}
+.stats{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.stat b{display:block;font-size:22px;font-weight:800;line-height:1.1;white-space:nowrap}
+.stat span{font-size:13px;opacity:.75}
+.xpbar{width:120px;height:6px;border-radius:3px;background:rgba(255,255,255,.18);margin-top:5px;overflow:hidden}
+.xpbar i{display:block;height:100%;background:#ffc93c}
+.lang{background:transparent;border:1px solid rgba(255,255,255,.35);color:var(--onDeep);border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600}
+nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
+nav.tabs button{background:none;border:0;padding:14px 14px 12px;font-weight:600;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+nav.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--leaf)}
+main{padding-block:24px 56px}
+h2{font-size:clamp(22px,2.6vw,28px);line-height:1.15;letter-spacing:-.01em;margin:0 0 6px;font-weight:800}
+.lead{color:var(--mut);margin:0 0 18px;max-width:70ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.grid2{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.grid2{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.ringbox{position:relative;width:min(100%,300px);aspect-ratio:1;margin:4px auto 10px}
+.ringbox svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ringtxt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.ringtxt b{font-size:clamp(40px,6vw,56px);font-weight:800;line-height:1;letter-spacing:-.02em}
+.ringtxt span{color:var(--mut);font-size:14px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center;margin-bottom:14px}
+.row3 b{display:block;font-size:20px;font-weight:800;white-space:nowrap}
+.row3 span{font-size:13px;color:var(--mut)}
+.macro{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;margin:7px 0}
+.bar{height:10px;border-radius:5px;background:color-mix(in srgb,var(--ink) 9%,transparent);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mut{color:var(--mut)}
+.small{font-size:13px}
+form.log{display:flex;gap:8px;flex-wrap:wrap}
+form.log input{flex:1 1 240px;font-size:16px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+.btn{background:var(--leaf);color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer;min-height:44px}
+.btn:hover{filter:brightness(1.07)}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.flash{margin-top:10px;font-size:14px;color:var(--tom)}
+ul.list{list-style:none;margin:14px 0 0;padding:0}
+ul.list li{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.sw{width:24px;height:24px;border-radius:50%;box-shadow:inset -4px -5px 0 rgba(0,0,0,.16)}
+.x{background:none;border:0;color:var(--mut);cursor:pointer;font-size:20px;width:32px;height:32px;border-radius:8px}
+.x:hover{background:color-mix(in srgb,var(--tom) 14%,transparent);color:var(--tom)}
+.fact{margin-top:16px;border-left:4px solid var(--leaf);padding:12px 14px;background:var(--bg);border-radius:0 12px 12px 0}
+.fact b{display:block}
+.link{background:none;border:0;padding:0;color:var(--leaf);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.note{font-size:13px;color:var(--mut);margin-top:14px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.tools input,.tools select,.f select,.f input{font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
+.tools input[type=search]{flex:1 1 220px}
+.atlas{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.food{position:relative;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:12px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.food:hover{border-color:var(--leaf)}
+.food .disc{width:44px;height:44px;border-radius:50%;box-shadow:inset -7px -8px 0 rgba(0,0,0,.17),inset 5px 5px 0 rgba(255,255,255,.18)}
+.food.unseen .disc{opacity:.35;outline:2px dashed var(--mut);outline-offset:3px}
+.food b{font-size:15px;line-height:1.2}
+.food small{color:var(--mut);font-size:13px}
+.dots{display:flex;gap:3px}.dots i{width:7px;height:7px;border-radius:50%;background:color-mix(in srgb,var(--ink) 14%,transparent)}.dots i.on{background:var(--leaf)}
+.prog{display:flex;align-items:center;gap:12px;margin-bottom:16px;font-weight:600}
+.prog .bar{flex:1;max-width:340px}
+.sheetbg{position:fixed;inset:0;background:rgba(5,15,10,.45);z-index:20;display:flex;justify-content:flex-end}
+.sheet{background:var(--bg);width:min(520px,100%);height:100%;overflow-y:auto;padding:24px max(22px,env(safe-area-inset-right,0px)) 40px 22px}
+@media(max-width:600px){.sheetbg{align-items:flex-end}.sheet{height:88%;border-radius:20px 20px 0 0;padding-bottom:calc(30px + env(safe-area-inset-bottom,0px))}}
+.sheet h3{font-size:34px;line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800}
+.shead{display:flex;gap:16px;align-items:center;margin-bottom:14px}
+.shead .disc{width:78px;height:78px;flex:none;border-radius:50%;box-shadow:inset -12px -14px 0 rgba(0,0,0,.17),inset 8px 8px 0 rgba(255,255,255,.2)}
+.split{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:6px 0 4px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--mut)}
+td.r,th.r{text-align:right}
+.cmp li{display:grid;grid-template-columns:24px minmax(7em,11em) minmax(0,1fr) 6.5em;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.cmp .bar{height:14px}
+.cmp .v{text-align:right}
+@media(max-width:600px){.cmp li{grid-template-columns:24px minmax(0,1fr) 6em}.cmp li .bar{grid-column:2/4}}
+.finding{font-size:clamp(20px,2.4vw,26px);font-weight:800;line-height:1.2;letter-spacing:-.01em;margin:0 0 14px;max-width:44ch}
+.finding em{font-style:normal;color:var(--leaf)}
+.f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.f label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);font-weight:600}
+.f label.w{grid-column:1/-1}
+.f input[type=range]{padding:0;border:0;accent-color:var(--leaf)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:10px;margin:14px 0}
+.figs div{border-top:3px solid var(--leaf);padding-top:6px}
+.figs b{display:block;font-size:24px;font-weight:800;white-space:nowrap}
+.figs span{font-size:13px;color:var(--mut)}
+.figs .t{border-color:var(--tom)}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:13px Onest,system-ui,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.warn{color:var(--tom);font-size:14px;margin:6px 0 0}
+</style>
+
+<header class="top"><div class="wrap">
+  <div><h1 data-i="title">Атлас еды</h1><p class="sub" data-i="tagline">Ешь осознанно: дневник, прогноз и энциклопедия всей еды</p></div>
+  <div class="stats">
+    <div class="stat"><b id="h-lvl">—</b><span data-i="level">уровень</span><div class="xpbar"><i id="h-xp" style="width:0"></i></div></div>
+    <div class="stat"><b id="h-streak">—</b><span data-i="streak">серия дней</span></div>
+    <div class="stat"><b id="h-atlas">—</b><span data-i="opened">открыто в атласе</span></div>
+    <button class="lang" id="lang" type="button">EN</button>
+  </div>
+</div></header>
+
+<nav class="tabs"><div class="wrap" role="tablist">
+  <button role="tab" data-v="today" data-i="t_today">Сегодня</button>
+  <button role="tab" data-v="atlas" data-i="t_atlas">Атлас</button>
+  <button role="tab" data-v="compare" data-i="t_cmp">Сравнить</button>
+  <button role="tab" data-v="plan" data-i="t_plan">Прогноз</button>
+</div></nav>
+
+<main class="wrap">
+<section id="v-today" hidden>
+  <div class="grid2">
+    <div class="card">
+      <div class="ringbox"><svg viewBox="0 0 200 200" id="ring"></svg><div class="ringtxt"><b class="num" id="r-left">—</b><span id="r-lbl">ккал осталось</span></div></div>
+      <div class="row3"><div><b class="num" id="r-eat">—</b><span data-i="eaten">съедено</span></div><div><b class="num" id="r-burn">—</b><span data-i="burned">сожжено</span></div><div><b class="num" id="r-goal">—</b><span data-i="target">норма</span></div></div>
+      <div id="macros"></div>
+      <p class="note" id="quality"></p>
+    </div>
+    <div class="card">
+      <h2 data-i="whatAte">Что съел, сколько двигался?</h2>
+      <p class="lead small" data-i="hint">Пиши как говоришь — через запятую: «200 г гречки, 2 яйца, кофе с молоком, бег 30 мин».</p>
+      <form class="log" id="logf"><input id="logi" autocomplete="off" aria-label="Запись"><button class="btn" data-i="add">Записать</button></form>
+      <div class="chips" id="ex"></div>
+      <div class="flash" id="flash" hidden></div>
+      <ul class="list" id="diary"></ul>
+      <div id="fact"></div>
+      <p class="note" id="sample" hidden><span data-i="sample">Это пример дня, чтобы было видно, как всё работает. Данные хранятся только в этом браузере.</span> <button class="link" id="reset" type="button" data-i="reset">Начать с чистого листа</button></p>
+    </div>
+  </div>
+</section>
+
+<section id="v-atlas" hidden>
+  <h2 data-i="atlasH">Атлас еды</h2>
+  <p class="lead" data-i="atlasL">Каждый продукт — состав на 100 г, витамины и минералы в % от суточной нормы, польза и честные минусы. Открывай карточки и ешь новое, чтобы заполнить атлас.</p>
+  <div class="prog"><span id="a-prog"></span><div class="bar"><i id="a-bar" style="background:var(--leaf)"></i></div></div>
+  <div class="tools"><input type="search" id="a-q"><select id="a-sort" aria-label="sort"></select></div>
+  <div class="chips" id="a-cats" style="margin:0 0 16px"></div>
+  <div class="atlas" id="a-grid"></div>
+  <p class="note" data-i="src">Значения на 100 г, округлены; ориентир — USDA FoodData Central и таблицы Скурихина. Не медицинская рекомендация.</p>
+</section>
+
+<section id="v-compare" hidden>
+  <div class="tools">
+    <select id="c-mode" aria-label="mode"></select>
+    <input type="number" id="c-amt" min="1" step="1" style="width:7em" aria-label="amount">
+    <select id="c-nut" aria-label="nutrient"></select>
+    <select id="c-cat" aria-label="category"></select>
+  </div>
+  <p class="finding" id="c-find"></p>
+  <div class="card"><ul class="cmp list" id="c-list" style="margin:0"></ul></div>
+</section>
+
+<section id="v-plan" hidden>
+  <div class="grid2">
+    <div class="card">
+      <h2 data-i="profile">Профиль и цель</h2>
+      <div class="f">
+        <label><span data-i="sex">Пол</span><select id="p-sex"></select></label>
+        <label><span data-i="age">Возраст</span><input id="p-age" type="number" min="14" max="99"></label>
+        <label><span data-i="height">Рост, см</span><input id="p-h" type="number" min="120" max="230"></label>
+        <label><span data-i="weight">Вес сейчас, кг</span><input id="p-w" type="number" step="0.1" min="35" max="300"></label>
+        <label><span data-i="goal">Цель, кг</span><input id="p-goal" type="number" step="0.1" min="35" max="300"></label>
+        <label><span data-i="act">Активность</span><select id="p-act"></select></label>
+        <label class="w"><span><span data-i="pace">Темп</span>: <b id="p-pace-v"></b></span><input id="p-pace" type="range" min="0.25" max="1" step="0.25"></label>
+        <label class="w"><span><span data-i="cheat">Чит-дэев в неделю</span>: <b id="p-cheat-v"></b></span><input id="p-cheat" type="range" min="0" max="3" step="1"></label>
+        <label class="w"><span><span data-i="cheatk">Сверх нормы в чит-дэй</span>: <b id="p-cheatk-v"></b></span><input id="p-cheatk" type="range" min="300" max="3000" step="100"></label>
+      </div>
+      <form class="log" id="wf" style="margin-top:16px"><input id="w-in" type="number" step="0.1" min="35" max="300" aria-label="weight" style="flex:1 1 120px"><button class="btn ghost" data-i="weighIn">Записать вес</button></form>
+    </div>
+    <div class="card">
+      <p class="finding" id="pl-find"></p>
+      <div class="figs" id="pl-figs"></div>
+      <div class="fig" id="pl-fig"></div>
+      <div class="legend" style="margin-top:8px"><span><i style="background:var(--leaf)"></i><span data-i="lgPlan">по плану</span></span><span><i style="background:var(--tom)"></i><span data-i="lgCheat">с чит-дэями</span></span><span><i style="background:var(--ink)"></i><span data-i="lgReal">взвешивания</span></span></div>
+      <p class="warn" id="pl-warn" hidden></p>
+      <p class="note" data-i="planNote">Формула Миффлина — Сан-Жеора; 1 кг жира ≈ 7700 ккал. Норма пересчитывается по мере снижения веса, дефицит сохраняется. Первую неделю вес часто падает быстрее за счёт воды.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="sheetbg" id="sheetbg" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+
+<script>
+{
+const RAW=[
+// id, ru, en, cat, colour, kcal,p,f,c,fib,sugar, vitC mg,K mg,Fe mg,Ca mg,Mg mg, portion g, portion ru, portion en, aliases, score 1-5, benefit ru, benefit en, swap id
+['broccoli','Брокколи','Broccoli','veg','#3f8f3a',34,2.8,.4,6.6,2.6,1.7,89,316,.7,47,21,150,'порция','serving','брокколи|broccoli',5,'Порция 150 г закрывает суточную норму витамина C. Сульфорафан — одно из самых изученных растительных соединений, связанных с защитой клеток.','A 150 g serving covers a full day of vitamin C. Sulforaphane is one of the most studied plant compounds linked to cell protection.'],
+['avocado','Авокадо','Avocado','fruit','#6b8e23',160,2,14.7,8.5,6.7,.7,10,485,.6,12,29,150,'шт.','piece','авокадо|avocado',4,'Мононенасыщенные жиры и почти 7 г клетчатки на 100 г; калия больше, чем в банане. Калорийно — половинка уже 120 ккал.','Monounsaturated fat and almost 7 g of fibre per 100 g, more potassium than a banana. Dense: half is already 120 kcal.'],
+['banana','Банан','Banana','fruit','#f2c230',89,1.1,.3,22.8,2.6,12.2,8.7,358,.3,5,27,120,'шт.','piece','банан|banana',4,'Быстрые углеводы и калий — удобное топливо перед тренировкой. В зеленоватых больше резистентного крахмала и меньше сахара.','Fast carbs and potassium, handy fuel before a workout. Greener bananas hold more resistant starch and less sugar.'],
+['apple','Яблоко','Apple','fruit','#c8352b',52,.3,.2,13.8,2.4,10.4,4.6,107,.1,6,5,180,'шт.','piece','яблок|apple',4,'Пектин — растворимая клетчатка, которая дольше держит сытость. Ешь с кожурой: в ней большая часть полифенолов.','Pectin is a soluble fibre that keeps you full longer. Eat the peel: it holds most of the polyphenols.'],
+['orange','Апельсин','Orange','fruit','#f28c1a',47,.9,.1,11.8,2.4,9.4,53,181,.1,40,10,150,'шт.','piece','апельсин|orange',4,'Один фрукт — почти суточная норма витамина C. Целый апельсин сытнее сока благодаря клетчатке.','One fruit is nearly a day of vitamin C. The whole fruit fills you up more than juice thanks to fibre.'],
+['kiwi','Киви','Kiwi','fruit','#7a9a2c',61,1.1,.5,14.7,3,9,92.7,312,.3,34,17,75,'шт.','piece','киви|kiwi',5,'Витамина C больше, чем в апельсине. Два киви перед сном изучались в связи с качеством сна.','More vitamin C than an orange. Two kiwis before bed have been studied for sleep quality.'],
+['blueberry','Черника','Blueberries','fruit','#3c4a8f',57,.7,.3,14.5,2.4,10,9.7,77,.3,6,6,100,'горсть','handful','черник|голубик|blueberr',5,'Антоцианы дают цвет и изучаются в связи с памятью и здоровьем сосудов. Замороженная почти не уступает свежей.','Anthocyanins give the colour and are studied for memory and vascular health. Frozen is nearly as good as fresh.'],
+['strawberry','Клубника','Strawberries','fruit','#e0383e',32,.7,.3,7.7,2,4.9,59,153,.4,16,13,150,'порция','serving','клубник|strawberr',5,'Витамина C больше, чем в апельсине, при 32 ккал на 100 г — один из самых «дешёвых» десертов.','More vitamin C than an orange at 32 kcal per 100 g: one of the cheapest desserts there is.'],
+['spinach','Шпинат','Spinach','veg','#2e6b34',23,2.9,.4,3.6,2.2,.4,28,558,2.7,99,79,60,'горсть','handful','шпинат|spinach',5,'Фолаты, магний и витамин K. Железо растительное и усваивается хуже — витамин C рядом помогает.','Folate, magnesium and vitamin K. Its iron is plant iron and absorbs poorly; vitamin C alongside helps.'],
+['tomato','Помидор','Tomato','veg','#e2442f',18,.9,.2,3.9,1.2,2.6,14,237,.3,10,11,120,'шт.','piece','помидор|томат|черри|tomato',5,'Ликопин: после термообработки с капелькой масла он усваивается лучше, чем из сырого.','Lycopene: cooked with a little oil it is absorbed better than from raw tomatoes.'],
+['cucumber','Огурец','Cucumber','veg','#5d9b4b',15,.7,.1,3.6,.5,1.7,2.8,147,.3,16,13,200,'шт.','piece','огур|cucumber',4,'На 95% вода: объём и хруст почти без калорий — лучший друг большой тарелки.','95% water: volume and crunch for almost no calories.'],
+['carrot','Морковь','Carrot','veg','#ef7d1c',41,.9,.2,9.6,2.8,4.7,5.9,320,.3,33,12,80,'шт.','piece','морков|carrot',5,'Бета-каротин — предшественник витамина A; с жиром усваивается лучше.','Beta-carotene, the precursor of vitamin A; absorbed better with some fat.'],
+['pepper','Перец сладкий','Bell pepper','veg','#d93a2b',31,1,.3,6,2.1,4.2,128,211,.4,7,12,150,'шт.','piece','перец|перц|болгарск|pepper',5,'Витамина C на 100 г больше, чем в любом цитрусовом: около 140% суточной нормы.','More vitamin C per 100 g than any citrus fruit, about 140% of the daily value.'],
+['beet','Свёкла','Beetroot','veg','#8e1f45',43,1.6,.2,9.6,2.8,6.8,4.9,325,.8,16,23,100,'порция','serving','свекл|beet',4,'Пищевые нитраты свёклы изучаются в связи с давлением и выносливостью.','Dietary nitrates in beetroot are studied for blood pressure and endurance.'],
+['cabbage','Капуста','Cabbage','veg','#9cbf5e',25,1.3,.1,5.8,2.5,3.2,36.6,170,.5,40,12,150,'порция','serving','капуст|cabbage|sauerkraut',5,'Дешёвый источник витамина C и клетчатки; квашеная добавляет живые бактерии.','A cheap source of vitamin C and fibre; sauerkraut adds live bacteria.'],
+['onion','Лук','Onion','veg','#b78bb0',40,1.1,.1,9.3,1.7,4.2,7.4,146,.2,23,10,80,'шт.','piece','=лук|=лука|=луком|onion',4,'Кверцетин и пребиотические фруктаны — корм для полезных бактерий кишечника.','Quercetin and prebiotic fructans that feed beneficial gut bacteria.'],
+['garlic','Чеснок','Garlic','veg','#d9d2bd',149,6.4,.5,33,2.1,1,31,401,1.7,181,25,4,'зубчик','clove','чеснок|чесноч|garlic',4,'Аллицин образуется при измельчении — дай чесноку постоять 10 минут перед готовкой.','Allicin forms when garlic is crushed: let it rest 10 minutes before cooking.'],
+['potato','Картофель отварной','Boiled potato','veg','#c9a25a',87,1.9,.1,20.1,1.8,.9,7.4,379,.3,5,22,150,'шт.','piece','картош|картоф|пюре|potato',3,'Один из самых сытных продуктов на калорию; охлаждённый даёт резистентный крахмал. Проблема обычно во фритюре, а не в картошке.','One of the most filling foods per calorie; cooled potato gives resistant starch. The problem is the fryer, not the potato.'],
+['sweetpot','Батат','Sweet potato','veg','#d9692a',86,1.6,.1,20.1,3,4.2,2.4,337,.6,30,25,150,'шт.','piece','батат|sweet potato|yam',4,'Больше клетчатки и бета-каротина, чем в картофеле.','More fibre and beta-carotene than ordinary potato.'],
+['chicken','Куриная грудка','Chicken breast','prot','#e8c9a0',165,31,3.6,0,0,0,0,256,1,15,29,150,'порция','serving','куриц|курин|кура|курочк|грудк|chicken',5,'31 г белка при 165 ккал — эталон постного белка для похудения.','31 g of protein for 165 kcal: the benchmark lean protein for cutting.'],
+['egg','Яйцо','Egg','prot','#f4d27a',143,12.6,9.5,.7,0,.4,0,138,1.8,56,12,50,'шт.','piece','яйц|яиц|яичн|омлет|egg|omelet',5,'Полный аминокислотный профиль и холин для мозга. Желток — главное место витаминов.','A complete amino acid profile and choline for the brain. The yolk is where the vitamins are.'],
+['salmon','Лосось','Salmon','prot','#f08a5d',208,20,13,0,0,0,0,363,.3,9,27,120,'порция','serving','лосос|семг|форел|salmon|trout',5,'Омега-3 (EPA и DHA) и витамин D — то, чего в рационе обычно не хватает.','Omega-3 (EPA and DHA) and vitamin D, both commonly short in diets.'],
+['tuna','Тунец консерв.','Canned tuna','prot','#b9776b',116,25.5,.8,0,0,0,0,237,1.5,11,27,100,'банка','can','тунец|тунц|tuna',4,'Почти чистый белок. Из-за ртути крупный тунец — не чаще 2–3 раз в неделю.','Nearly pure protein. Because of mercury, keep big tuna to 2–3 times a week.'],
+['shrimp','Креветки','Shrimp','prot','#f39a7b',99,24,.3,.2,0,0,0,259,.5,70,39,100,'порция','serving','кревет|shrimp|prawn',4,'24 г белка при 99 ккал — один из самых «дешёвых» по калориям белков.','24 g of protein for 99 kcal, one of the cheapest proteins per calorie.'],
+['turkey','Индейка','Turkey breast','prot','#d8b48c',135,30,1,0,0,0,0,250,.7,10,28,150,'порция','serving','индейк|turkey',5,'Белка как у курицы, жира ещё меньше.','Protein like chicken with even less fat.'],
+['beef','Говядина постная','Lean beef','prot','#8f3b2e',217,26,11.8,0,0,0,0,330,2.6,12,21,150,'порция','serving','говяд|говяж|стейк|фарш|котлет|beef|steak',3,'Гемовое железо, цинк и B12 в самой усваиваемой форме.','Haem iron, zinc and B12 in their most absorbable form.'],
+['cottage','Творог 5%','Cottage cheese','dairy','#f3efe2',121,17,5,1.8,0,1.8,0,112,.4,164,23,150,'порция','serving','творог|творож|сырник|cottage',5,'Казеин усваивается медленно — хорош на вечер. 17 г белка на 100 г.','Casein digests slowly, a good evening choice. 17 g of protein per 100 g.'],
+['yogurt','Греческий йогурт','Greek yogurt','dairy','#eef0f2',73,9.9,1.9,3.9,0,3.6,0,141,.1,115,11,150,'порция','serving','йогурт|yogurt|yoghurt',5,'Белка вдвое больше, чем в обычном йогурте, плюс живые культуры. Без сахара — лучше.','Twice the protein of regular yogurt, plus live cultures. Unsweetened is best.'],
+['milk','Молоко 2,5%','Milk 2.5%','dairy','#f5f3ea',52,2.8,2.5,4.7,0,4.7,0,146,0,120,14,200,'стакан','glass','молок|milk|латте|капучино|latte|cappuccino',4,'Белок, кальций и йод; хороший напиток после тренировки.','Protein, calcium and iodine; a good post-workout drink.'],
+['kefir','Кефир 1%','Kefir 1%','dairy','#ecebe4',40,3,1,4,0,4,0,146,0,120,12,250,'стакан','glass','кефир|kefir',4,'Ферментированный продукт с пробиотиками; часто переносится лучше молока.','Fermented and probiotic; often better tolerated than milk.'],
+['cheese','Сыр твёрдый','Hard cheese','dairy','#f2c14e',403,25,33,1.3,0,.5,0,76,.7,721,27,30,'ломтик','slice','=сыр|=сыра|=сыром|=сыру|cheddar|пармезан|parmesan|cheese',3,'Много кальция и белка, но и 400 ккал на 100 г: 30 г — уже 120 ккал.','Lots of calcium and protein, but 400 kcal per 100 g: 30 g is already 120 kcal.'],
+['tofu','Тофу','Tofu','leg','#efe6cf',144,17.3,8.7,2.8,2.3,.6,0,237,2.7,683,58,150,'порция','serving','тофу|tofu',5,'Растительный белок со всеми аминокислотами; на кальциевом коагулянте — отличный источник кальция.','Plant protein with all essential amino acids; calcium-set tofu is a great calcium source.'],
+['lentils','Чечевица','Lentils','leg','#c66a3d',116,9,.4,20,7.9,1.8,1.5,369,3.3,19,36,200,'порция','serving','чечевиц|lentil|dal',5,'Белок + клетчатка = долгая сытость. Железо и фолаты, варится за 20 минут.','Protein plus fibre means lasting fullness. Iron and folate, cooks in 20 minutes.'],
+['chickpeas','Нут','Chickpeas','leg','#d9b46a',164,8.9,2.6,27.4,7.6,4.8,1.3,291,2.9,49,48,150,'порция','serving','=нут|=нута|=нутом|хумус|chickpea|hummus',5,'Основа хумуса: белок, клетчатка и медленные углеводы.','The base of hummus: protein, fibre and slow carbs.'],
+['buckwheat','Гречка','Buckwheat','grain','#8a5a3b',92,3.4,.6,19.9,2.7,.9,0,88,.8,7,51,200,'порция','serving','гречк|гречн|buckwheat',4,'Магний и рутин, без глютена. Сытный гарнир при умеренной калорийности (варёная).','Magnesium and rutin, gluten-free. A filling side at moderate calories (cooked).'],
+['oats','Овсянка (сухая)','Oats (dry)','grain','#d6bb8a',389,16.9,6.9,66.3,10.6,1,0,429,4.7,54,177,50,'порция','serving','овсян|овес|геркулес|каша|oat|porridge',5,'Бета-глюкан — растворимая клетчатка, снижающая холестерин; это одно из немногих одобренных EFSA заявлений о пользе.','Beta-glucan is a soluble fibre that lowers cholesterol, one of the few health claims approved by EFSA.'],
+['rice','Рис белый (варёный)','White rice (cooked)','grain','#f1ede3',130,2.7,.3,28,.4,.1,0,35,.2,10,12,180,'порция','serving','=рис|=риса|=рисом|=рису|rice',2,'Быстрые углеводы, лёгок для пищеварения; клетчатки мало — сочетай с овощами.','Fast carbs and easy to digest; little fibre, so pair it with vegetables.'],
+['quinoa','Киноа (варёная)','Quinoa (cooked)','grain','#e3cf9a',120,4.4,1.9,21.3,2.8,.9,0,172,1.5,17,64,180,'порция','serving','киноа|quinoa',4,'Псевдозерно с полным белком, магнием и железом.','A pseudo-grain with complete protein, magnesium and iron.'],
+['pasta','Паста (варёная)','Pasta (cooked)','grain','#efd28a',158,5.8,.9,30.9,1.8,.6,0,44,1.3,7,18,200,'порция','serving','макарон|паст|спагетти|pasta|spaghetti|noodle|лапш',2,'Аль денте — ниже гликемический индекс. 80 г сухих ≈ 200 г варёных.','Al dente means a lower glycaemic index. 80 g dry is about 200 g cooked.'],
+['wbread','Хлеб цельнозерновой','Wholegrain bread','grain','#9b6a3f',247,13,3.4,41,7,6,0,250,2.5,107,75,30,'ломтик','slice','цельнозерн|ржан|бородин|wholegrain|whole wheat|rye',4,'Втрое больше клетчатки, чем в белом хлебе — сытнее при тех же калориях.','Three times the fibre of white bread, more filling for the same calories.'],
+['bread','Хлеб белый','White bread','grain','#e9c98f',265,9,3.2,49,2.7,5,0,115,3.6,150,25,30,'ломтик','slice','хлеб|батон|тост|бутерброд|bread|toast|sandwich',2,'Быстро усваивается и мало насыщает. Ломтик — 80 ккал.','Digests fast and satisfies little. One slice is 80 kcal.','wbread'],
+['almond','Миндаль','Almonds','nut','#b0784a',579,21.2,49.9,21.6,12.5,4.4,0,733,3.7,269,270,30,'горсть','handful','миндал|almond',4,'Витамин E, магний и полезные жиры. Горсть 30 г — уже 175 ккал.','Vitamin E, magnesium and good fats. A 30 g handful is 175 kcal.'],
+['walnut','Грецкий орех','Walnuts','nut','#a77a4f',654,15.2,65.2,13.7,6.7,2.6,1.3,441,2.9,98,158,30,'горсть','handful','грецк|=орех|=орехи|=орехов|walnut|nuts',4,'Единственный орех с заметной омега-3 (ALA). Очень плотные калории.','The only nut with meaningful omega-3 (ALA). Very calorie-dense.'],
+['chia','Семена чиа','Chia seeds','nut','#4b4b52',486,16.5,30.7,42.1,34.4,0,1.6,407,7.7,631,335,12,'ложка','spoon','чиа|chia',5,'34 г клетчатки на 100 г, омега-3 ALA и кальций. Набухают в 10 раз.','34 g of fibre per 100 g, omega-3 ALA and calcium. Swell to ten times their size.'],
+['pb','Арахисовая паста','Peanut butter','nut','#b9803f',588,25,50,20,6,9,0,558,1.9,49,168,16,'ложка','spoon','арахис|peanut',3,'Белок и жиры, но столовая ложка — около 95 ккал. Выбирай без сахара.','Protein and fat, but one tablespoon is about 95 kcal. Pick it without sugar.'],
+['olive','Оливковое масло','Olive oil','fat','#a7a537',884,0,100,0,0,0,0,1,.6,1,0,13,'ложка','spoon','оливк|=масло|=масла|=маслом|olive|oil',3,'Основа средиземноморской диеты; полифенолы в нерафинированном. Ложка — 115 ккал.','The base of the Mediterranean diet; extra virgin keeps the polyphenols. A spoon is 115 kcal.'],
+['butter','Масло сливочное','Butter','fat','#f6dc7d',717,.9,81,.1,0,.1,0,24,0,24,2,10,'кусочек','pat','сливочн|butter',1,'Чистый жир: 10 г — 72 ккал. Вкус, но не польза.','Pure fat: 10 g is 72 kcal. Flavour, not benefit.','olive'],
+['choc','Тёмный шоколад 70%+','Dark chocolate 70%+','junk','#4a2a1d',598,7.8,42.6,45.9,10.9,24,0,715,11.9,73,228,20,'2 дольки','2 squares','=шоколад|темн шоколад|горьк|dark chocolate|chocolate',3,'Даёт магний, железо и флаванолы. Пара долек — норма, плитка — 600 ккал.','Brings magnesium, iron and flavanols. Two squares is fine; the bar is 600 kcal.'],
+['honey','Мёд','Honey','junk','#e3a21a',304,.3,0,82.4,.2,82.1,.5,52,.4,6,2,21,'ложка','spoon','=мед|=меда|=медом|honey',1,'По сути сахар с ароматом и следами антиоксидантов; по калориям как сахар.','Essentially sugar with aroma and traces of antioxidants; calories like sugar.'],
+['sugar','Сахар','Sugar','junk','#f4f4f4',387,0,0,100,0,100,0,2,0,1,0,5,'ч. ложка','tsp','сахар|sugar',1,'Чистые калории без нутриентов. ВОЗ: не больше 25–50 г добавленного сахара в день.','Pure calories, no nutrients. WHO: under 25–50 g of added sugar a day.','strawberry'],
+['burger','Бургер','Burger','junk','#a8642e',254,12.5,12.5,23,1.3,5,0,220,2.3,100,20,220,'шт.','piece','бургер|гамбургер|чизбургер|burger',1,'Около 550 ккал за штуку и мало клетчатки. Нормально изредка, но не каждый день.','About 550 kcal each with little fibre. Fine now and then, not daily.','turkey'],
+['fries','Картошка фри','French fries','junk','#f0b730',312,3.4,15,41,3.8,.3,4.7,579,.8,18,35,115,'порция','serving','=фри|картошка фри|картофель фри|fries|chips uk',1,'Фритюр утраивает калорийность картофеля: 87 → 312 ккал на 100 г.','The fryer triples the calories of potato: 87 → 312 kcal per 100 g.','sweetpot'],
+['pizza','Пицца','Pizza','junk','#d8642f',266,11,10,33,2.3,3.6,0,172,2.5,188,24,110,'кусок','slice','пицц|pizza',2,'Кусок — около 290 ккал. Тонкое тесто и овощи вместо колбасы заметно снижают калорийность.','A slice is about 290 kcal. Thin crust and vegetables instead of salami cut that a lot.'],
+['chips','Чипсы','Potato chips','junk','#f1c232',536,7,35,53,4.4,.3,19,1200,1.6,24,67,30,'горсть','handful','чипс|crisps|potato chips',1,'Самая плотная калория при минимуме сытости: пачка 150 г — 800 ккал.','The densest calories for the least fullness: a 150 g bag is 800 kcal.','almond'],
+['donut','Пончик','Doughnut','junk','#e58fb0',452,4.9,25,51,1.4,26,0,100,1.2,30,13,60,'шт.','piece','пончик|донат|donut|doughnut',1,'Сахар плюс жир фритюра: около 270 ккал за штуку.','Sugar plus frying fat: about 270 kcal each.','blueberry'],
+['icecream','Мороженое','Ice cream','junk','#f6e2c4',207,3.5,11,23.6,.7,21,.6,199,.1,128,11,70,'шарик','scoop','морожен|пломбир|ice cream|gelato',2,'Шарик — около 145 ккал. Лучше шарик, чем ведёрко.','A scoop is about 145 kcal. A scoop beats a tub.','yogurt'],
+['sausage','Колбаса, сосиски','Sausage','junk','#c76a6a',257,12.8,22.2,1.5,0,1,0,243,1.7,29,20,50,'шт.','piece','колбас|сосиск|сардельк|sausage|hot dog|hotdog|бекон|bacon',1,'Обработанное мясо ВОЗ относит к канцерогенам группы 1. Пусть будет редкостью.','The WHO classes processed meat as a group 1 carcinogen. Keep it rare.','turkey'],
+['cola','Кола','Cola','drink','#5a2a1a',42,0,0,10.6,0,10.6,0,2,0,2,0,330,'банка','can','=кола|=колы|=колу|=кока|cola|coke|газировк|soda',1,'35 г сахара в банке — жидкие калории, которые не насыщают.','35 g of sugar in a can: liquid calories that do not fill you up.'],
+['beer','Пиво','Beer','drink','#e1a73a',43,.5,0,3.6,0,0,0,27,0,4,6,500,'бутылка','bottle','=пиво|=пива|пивк|beer|lager',1,'0,5 л — 215 ккал; алкоголь тормозит сжигание жира и разгоняет аппетит.','Half a litre is 215 kcal; alcohol pauses fat burning and boosts appetite.'],
+['coffee','Кофе чёрный','Black coffee','drink','#3b2618',2,.3,0,0,0,0,0,49,0,2,3,250,'чашка','cup','кофе|американо|эспрессо|coffee|espresso|americano',4,'Почти 0 ккал без добавок; связан с меньшим риском диабета 2 типа. Калории — в сиропах и сливках.','Almost 0 kcal on its own and linked to lower type 2 diabetes risk. The calories are in syrups and cream.']
+];
+const F=RAW.map(r=>({id:r[0],ru:r[1],en:r[2],cat:r[3],col:r[4],kcal:r[5],p:r[6],f:r[7],c:r[8],fib:r[9],sug:r[10],vc:r[11],k:r[12],fe:r[13],ca:r[14],mg:r[15],por:r[16],porRu:r[17],porEn:r[18],al:r[19].replace(/ё/g,'е').split('|'),score:r[20],bRu:r[21],bEn:r[22],swap:r[23]}));
+const BY=Object.fromEntries(F.map(f=>[f.id,f]));
+const DV={vc:90,k:4700,fe:18,ca:1300,mg:420,fib:28};
+const CATS={veg:['Овощи','Vegetables'],fruit:['Фрукты и ягоды','Fruit & berries'],prot:['Мясо, рыба, яйца','Meat, fish & eggs'],dairy:['Молочное','Dairy'],leg:['Бобовые и соя','Legumes & soy'],grain:['Крупы и хлеб','Grains & bread'],nut:['Орехи и семена','Nuts & seeds'],fat:['Масла','Oils & fats'],junk:['Сладкое и фастфуд','Sweets & fast food'],drink:['Напитки','Drinks']};
+const ACTS=[['walk','Ходьба','Walking',3.5,'ходьб|прогулк|гулял|погулял|шаг|walk|step'],['run','Бег','Running',9.8,'бег|=бегал|пробежк|run|jog'],['bike','Велосипед','Cycling',7.5,'велосипед|=вело|велик|bike|cycl'],['swim','Плавание','Swimming',7,'плав|бассейн|swim'],['gym','Силовая','Strength',5,'=зал|силов|трениров|штанг|gym|workout|weights|lifting'],['yoga','Йога','Yoga',2.5,'йог|растяжк|yoga|stretch'],['dance','Танцы','Dancing',5,'танц|dance'],['ball','Футбол','Football',7,'футбол|football|soccer']].map(a=>({id:a[0],ru:a[1],en:a[2],met:a[3],al:a[4].split('|')}));
+const ABY=Object.fromEntries(ACTS.map(a=>[a.id,a]));
+const NUTS={kcal:['калорий','calories','ккал','kcal'],p:['белка','protein','г','g'],fib:['клетчатки','fibre','г','g'],vc:['витамина C','vitamin C','мг','mg'],k:['калия','potassium','мг','mg'],fe:['железа','iron','мг','mg'],ca:['кальция','calcium','мг','mg'],mg:['магния','magnesium','мг','mg']};
+const T={
+ru:{title:'Атлас еды',tagline:'Ешь осознанно: дневник, прогноз и энциклопедия всей еды',level:'уровень',streak:'серия дней',opened:'открыто в атласе',t_today:'Сегодня',t_atlas:'Атлас',t_cmp:'Сравнить',t_plan:'Прогноз',eaten:'съедено',burned:'сожжено',target:'норма',left:'ккал осталось',over:'ккал сверх нормы',whatAte:'Что съел, сколько двигался?',hint:'Пиши как говоришь — через запятую: «200 г гречки, 2 яйца, кофе с молоком, бег 30 мин».',add:'Записать',ph:'например: овсянка 60 г и банан',sample:'Это пример дня, чтобы было видно, как всё работает. Данные хранятся только в этом браузере.',reset:'Начать с чистого листа',atlasH:'Атлас еды',atlasL:'Каждый продукт — состав на 100 г, витамины и минералы в % от суточной нормы, польза и честные минусы. Открывай карточки и ешь новое, чтобы заполнить атлас.',src:'Значения на 100 г, округлены; ориентир — USDA FoodData Central и таблицы Скурихина. Не медицинская рекомендация.',profile:'Профиль и цель',sex:'Пол',age:'Возраст',height:'Рост, см',weight:'Вес сейчас, кг',goal:'Цель, кг',act:'Активность',pace:'Темп',cheat:'Чит-дэев в неделю',cheatk:'Сверх нормы в чит-дэй',weighIn:'Записать вес',lgPlan:'по плану',lgCheat:'с чит-дэями',lgReal:'взвешивания',planNote:'Формула Миффлина — Сан-Жеора; 1 кг жира ≈ 7700 ккал. Норма пересчитывается по мере снижения веса, дефицит сохраняется. Первую неделю вес часто падает быстрее за счёт воды.',
+prot:'Белки',fat:'Жиры',carb:'Углеводы',fib:'Клетчатка',sug:'Сахар',g:'г',kcal:'ккал',search:'Найти продукт…',all:'Всё',sortScore:'По пользе',sortKcal:'Меньше калорий',sortP:'Больше белка',sortAZ:'По алфавиту',per100:'на 100 г',portion:'Порция',addDiary:'В дневник',added:'Добавлено в дневник',benefit:'Чем полезен',swapT:'Умная замена',swapS:(a,b,d)=>`${a} → ${b}: на ${d} ккал меньше за порцию.`,micro:'Витамины и минералы, % суточной нормы на 100 г',score:'Польза',quality:q=>`Качество рациона сегодня: ${q} из 5 (средняя польза продуктов с учётом калорий).`,unk:s=>`Не нашёл в атласе: ${s}. В приложении такие продукты будет распознавать ИИ.`,fact:'Факт к тарелке',open:'Открыть в атласе',newF:n=>`+${n} в атласе`,
+modeN:'Получить нутриент',modeK:'Калорийный бюджет',catAll:'Все категории',catHealthy:'Без фастфуда и сладкого',findN:(a,u,n,b,bk,w,wk)=>`Чтобы получить ${a} ${u} ${n}, нужно <em>${bk} ккал</em> из «${b}» — или ${wk} ккал из «${w}».`,findK:(a,b,bg,w,wg)=>`${a} ккал — это <em>${bg}</em> продукта «${b}» или всего ${wg} «${w}».`,need:'нужно',
+male:'Мужской',female:'Женский',a1:'Сидячий образ жизни',a2:'Лёгкая (1–3 тренировки)',a3:'Средняя (3–5)',a4:'Высокая (6–7)',a5:'Очень высокая',perWeek:'кг/нед.',days:'дн.',never:'При таком количестве чит-дэев цель недостижима: они съедают весь недельный дефицит.',plFind:(g,d,w)=>`Цель ${g} кг — <em>${d}</em>, через ${w} нед.`,plMaint:'Цель совпадает с текущим весом — режим поддержания.',cheatDelay:(n,d)=>`Чит-дэи сдвигают финиш на ${n} нед. (${d}).`,noCheat:'Без чит-дэев.',bmr:'Базовый обмен',tdee:'Расход в день',tgt:'Норма в день',weeks:'Недель до цели',floor:f=>`Норма ограничена безопасным минимумом ${f} ккал — темп будет медленнее.`,fast:'Темп выше 1% веса в неделю тяжело удерживать и он съедает мышцы.',wk:'нед.',kg:'кг'},
+en:{title:'Food Atlas',tagline:'Eat mindfully: a diary, a forecast and an encyclopedia of all food',level:'level',streak:'day streak',opened:'in your atlas',t_today:'Today',t_atlas:'Atlas',t_cmp:'Compare',t_plan:'Forecast',eaten:'eaten',burned:'burned',target:'target',left:'kcal left',over:'kcal over',whatAte:'What did you eat and do?',hint:'Write it like you say it, comma-separated: “200 g buckwheat, 2 eggs, coffee with milk, run 30 min”.',add:'Log it',ph:'e.g. 60 g oats and a banana',sample:'This is a sample day so you can see how it works. Data stays in this browser only.',reset:'Start from scratch',atlasH:'Food Atlas',atlasL:'Every food: what is in 100 g, vitamins and minerals as % of daily value, benefits and honest downsides. Open cards and eat new things to fill your atlas.',src:'Values per 100 g, rounded; based on USDA FoodData Central. Not medical advice.',profile:'Profile and goal',sex:'Sex',age:'Age',height:'Height, cm',weight:'Weight now, kg',goal:'Goal, kg',act:'Activity',pace:'Pace',cheat:'Cheat days per week',cheatk:'Extra on a cheat day',weighIn:'Log weight',lgPlan:'on plan',lgCheat:'with cheat days',lgReal:'weigh-ins',planNote:'Mifflin–St Jeor formula; 1 kg of fat ≈ 7700 kcal. The target is recalculated as you lose weight, keeping the deficit. The first week often drops faster from water.',
+prot:'Protein',fat:'Fat',carb:'Carbs',fib:'Fibre',sug:'Sugar',g:'g',kcal:'kcal',search:'Find a food…',all:'All',sortScore:'Most beneficial',sortKcal:'Fewest calories',sortP:'Most protein',sortAZ:'A–Z',per100:'per 100 g',portion:'Portion',addDiary:'Add to diary',added:'Added to diary',benefit:'Why it is good',swapT:'Smart swap',swapS:(a,b,d)=>`${a} → ${b}: ${d} kcal less per portion.`,micro:'Vitamins and minerals, % daily value per 100 g',score:'Benefit',quality:q=>`Diet quality today: ${q} of 5 (average benefit of foods, weighted by calories).`,unk:s=>`Not in the atlas yet: ${s}. In the app, AI will recognise foods like these.`,fact:'On your plate',open:'Open in atlas',newF:n=>`+${n} in atlas`,
+modeN:'Get a nutrient',modeK:'Calorie budget',catAll:'All categories',catHealthy:'No sweets or fast food',findN:(a,u,n,b,bk,w,wk)=>`To get ${a} ${u} of ${n} you need <em>${bk} kcal</em> of “${b}”, or ${wk} kcal of “${w}”.`,findK:(a,b,bg,w,wg)=>`${a} kcal is <em>${bg}</em> of “${b}” or just ${wg} of “${w}”.`,need:'need',
+male:'Male',female:'Female',a1:'Sedentary',a2:'Light (1–3 workouts)',a3:'Moderate (3–5)',a4:'High (6–7)',a5:'Very high',perWeek:'kg/week',days:'d',never:'With this many cheat days the goal is out of reach: they eat the whole weekly deficit.',plFind:(g,d,w)=>`Goal ${g} kg by <em>${d}</em>, in ${w} weeks.`,plMaint:'Goal equals current weight: maintenance mode.',cheatDelay:(n,d)=>`Cheat days push the finish by ${n} wk (${d}).`,noCheat:'No cheat days.',bmr:'Basal metabolism',tdee:'Daily burn',tgt:'Daily target',weeks:'Weeks to goal',floor:f=>`Target is held at a safe minimum of ${f} kcal, so progress is slower.`,fast:'Losing over 1% of body weight a week is hard to sustain and costs muscle.',wk:'wk',kg:'kg'}};
+const KEY='food-atlas.v1';
+let S;
+const t=k=>T[S.lang][k]??T.ru[k]??k;
+const nm=o=>S.lang==='ru'?o.ru:o.en;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r0=x=>Math.round(x),r1=x=>Math.round(x*10)/10;
+const fmt=x=>r0(x).toLocaleString(S.lang==='ru'?'ru-RU':'en-US');
+const dk=(off=0)=>{const d=new Date();d.setDate(d.getDate()+off);return d.toLocaleDateString('sv')};
+const $=s=>document.querySelector(s);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+function seed(){
+  const s={lang:'ru',sample:true,xp:420,seen:[],days:{},weights:[],profile:{sex:'m',age:34,h:180,w:91.5,goal:80,act:1.375,pace:.5,cheat:1,cheatk:1500}};
+  const plans=[[['oats',60],['banana',120],['egg',100],['chicken',150],['buckwheat',200],['broccoli',150],['yogurt',150],['blueberry',80]],[['cottage',150],['strawberry',150],['turkey',150],['rice',180],['cucumber',200],['pizza',220]],[['egg',100],['wbread',60],['salmon',120],['potato',300],['spinach',60],['apple',180]],[['yogurt',150],['oats',50],['lentils',200],['tomato',240],['burger',220],['cola',330]],[['egg',150],['avocado',75],['wbread',30],['chicken',150],['quinoa',180],['pepper',150]],[['kefir',250],['banana',120],['beef',150],['buckwheat',200],['cabbage',150],['choc',20]]];
+  // first plan is today, the rest are previous days
+  plans.forEach((p,i)=>{s.days[dk(i===0?0:-i)]={items:p.map(([id,g])=>({id,g})),acts:i===0?[{id:'walk',min:40,kcal:r0(2.5*91.5*40/60)}]:[]}});
+  s.weights=[[-21,93.2],[-14,92.6],[-7,91.9],[0,91.5]].map(([o,w])=>({d:dk(o),w}));
+  s.seen=[...new Set(plans.flat().map(x=>x[0]))];
+  return s;
+}
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.profile)return v}catch(e){}return null}
+S=load()||seed();
+const day=(k=dk())=>S.days[k]||(S.days[k]={items:[],acts:[]});
+
+/* ---------- maths ---------- */
+function calc(p=S.profile){
+  const bmr=10*p.w+6.25*p.h-5*p.age+(p.sex==='m'?5:-161);
+  const tdee=bmr*p.act;
+  const dir=Math.sign(p.goal-p.w);
+  const floor=p.sex==='m'?1500:1200;
+  let target=tdee+dir*p.pace*1100;
+  const floored=dir<0&&target<floor;
+  if(floored)target=floor;
+  const prot=r0(1.6*Math.min(p.w,p.goal+10));
+  const fat=r0(.8*p.goal);
+  const carb=Math.max(50,r0((target-prot*4-fat*9)/4));
+  return{bmr,tdee,target,dir,floor,floored,prot,fat,carb};
+}
+const actKcal=(a,min)=>r0((a.met-1)*S.profile.w*min/60);
+function totals(k=dk()){
+  const d=day(k);let e=0,p=0,f=0,c=0,q=0;
+  d.items.forEach(it=>{const x=BY[it.id];if(!x)return;const m=it.g/100;e+=x.kcal*m;p+=x.p*m;f+=x.f*m;c+=x.c*m;q+=x.score*x.kcal*m});
+  const b=d.acts.reduce((s,a)=>s+a.kcal,0);
+  return{e,p,f,c,b,q:e?q/e:0};
+}
+function streak(){let n=0,o=day().items.length?0:-1;while(S.days[dk(o)]&&S.days[dk(o)].items.length){n++;o--}return n}
+const lvl=()=>Math.floor(Math.sqrt(S.xp/40))+1;
+
+/* ---------- parser ---------- */
+const NUMW={'один':1,'одна':1,'одно':1,'одну':1,'два':2,'две':2,'три':3,'четыре':4,'пять':5,'шесть':6,'пол':.5,'половина':.5,'половинка':.5,'полтора':1.5,'полторы':1.5,'one':1,'two':2,'three':3,'four':4,'five':5,'half':.5,'a':1,'an':1};
+function matchIn(list,chunk,words){
+  let best=null,bl=0;
+  list.forEach(o=>o.al.forEach(a=>{
+    let ok;
+    if(a[0]==='=')ok=words.includes(a.slice(1));
+    else if(a.includes(' '))ok=chunk.includes(a);
+    else ok=words.some(w=>w.startsWith(a));
+    const L=a.length-(a[0]==='='?1:0);
+    if(ok&&L>bl){best=o;bl=L}
+  }));
+  return best;
+}
+function parse(text){
+  const out={foods:[],acts:[],unk:[]};
+  const chunks=text.toLowerCase().replace(/ё/g,'е').split(/[,;\n+]+|\s+и\s+|\s+а также\s+|\s+and\s+|\s+with\s+|\s+с\s+|\s+со\s+/).map(s=>s.trim()).filter(Boolean);
+  chunks.forEach(ch=>{
+    const words=ch.match(/[a-zа-я]+|\d+(?:[.,]\d+)?/g)||[];
+    let n=null,unit=null;
+    words.forEach((w,i)=>{
+      if(n===null&&/^\d/.test(w)){n=parseFloat(w.replace(',','.'));const u=words[i+1]||'';unit=u}
+      else if(n===null&&NUMW[w]!==undefined){n=NUMW[w];unit=words[i+1]||''}
+    });
+    const a=matchIn(ACTS,ch,words);
+    if(a){
+      let min=30;
+      if(n!==null){
+        if(/^(час|ч$|h$|hour|hr)/.test(unit))min=n*60;
+        else if(/^(шаг|step)/.test(unit)||n>=500)min=n/110; // ~110 steps a minute
+        else min=n;
+      }
+      out.acts.push({a,min:r0(min)});return;
+    }
+    const f=matchIn(F,ch,words);
+    if(!f){out.unk.push(ch);return}
+    let g;
+    const u=unit||'';
+    if(n===null)g=f.por;
+    else if(/^(кг|kg|килограм)/.test(u))g=n*1000;
+    else if(/^(г|гр|грам|g$|gr|gram)/.test(u))g=n;
+    else if(/^(мл|ml)/.test(u))g=n;
+    else if(/^(л|литр|l$|liter|litre)/.test(u))g=n*1000;
+    else if(/^(стакан|кружк|чашк|glass|cup|mug)/.test(u))g=n*250;
+    else if(/^(ложк|ст$|spoon|tbsp)/.test(u))g=n*(/ложк|spoon/.test(f.porRu+f.porEn)?f.por:15);
+    else g=n>=20?n:n*f.por;
+    out.foods.push({f,g:Math.max(1,r0(g))});
+  });
+  return out;
+}
+
+/* ---------- header ---------- */
+function renderHead(){
+  const L=lvl(),lo=40*(L-1)**2,hi=40*L**2;
+  $('#h-lvl').textContent=L;$('#h-xp').style.width=r0((S.xp-lo)/(hi-lo)*100)+'%';
+  $('#h-streak').textContent=streak();
+  $('#h-atlas').textContent=`${S.seen.length}/${F.length}`;
+}
+
+/* ---------- today ---------- */
+let lastFact=null;
+function renderToday(){
+  const c=calc(),tt=totals(),budget=c.target+tt.b,left=budget-tt.e;
+  const R=88,C=2*Math.PI*R,frac=Math.min(1,tt.e/budget),over=left<0;
+  $('#ring').innerHTML=`<circle cx="100" cy="100" r="${R}" fill="none" stroke="color-mix(in srgb,var(--ink) 9%,transparent)" stroke-width="18"/><circle cx="100" cy="100" r="${R}" fill="none" stroke="${over?'var(--tom)':'var(--leaf)'}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${C*frac} ${C}"/>`;
+  $('#r-left').textContent=fmt(Math.abs(left));$('#r-lbl').textContent=t(over?'over':'left');
+  $('#r-eat').textContent=fmt(tt.e);$('#r-burn').textContent=fmt(tt.b);$('#r-goal').textContent=fmt(c.target);
+  $('#macros').innerHTML=[['prot',tt.p,c.prot,'var(--tom)'],['fat',tt.f,c.fat,'var(--cit)'],['carb',tt.c,c.carb,'var(--carb)']].map(([k,v,g,col])=>`<div class="macro"><span>${t(k)}</span><div class="bar"><i style="width:${Math.min(100,v/g*100)}%;background:${col}"></i></div><span class="num">${r0(v)} / ${g} ${t('g')}</span></div>`).join('');
+  $('#quality').textContent=tt.e?t('quality')(r1(tt.q)):'';
+  const d=day();
+  $('#diary').innerHTML=d.items.map((it,i)=>{const f=BY[it.id];return f?`<li><span class="sw" style="background:${f.col}"></span><span><button class="link" style="color:inherit;text-decoration:none" data-open="${f.id}">${esc(nm(f))}</button> <span class="mut small num">${it.g} ${t('g')}</span></span><span class="num">${fmt(f.kcal*it.g/100)}</span><button class="x" data-rm="i${i}" aria-label="remove">×</button></li>`:''}).join('')+
+    d.acts.map((a,i)=>{const A=ABY[a.id];return`<li><span class="sw" style="background:var(--carb)"></span><span>${esc(nm(A))} <span class="mut small num">${a.min} ${S.lang==='ru'?'мин':'min'}</span></span><span class="num" style="color:var(--leaf)">−${fmt(a.kcal)}</span><button class="x" data-rm="a${i}" aria-label="remove">×</button></li>`}).join('');
+  const ff=lastFact&&BY[lastFact.id];
+  $('#fact').innerHTML=ff?`<div class="fact"><b>${t('fact')}: ${esc(nm(ff))}${lastFact.n?` <span class="mut small">· ${t('newF')(lastFact.n)}</span>`:''}</b>${esc(S.lang==='ru'?ff.bRu:ff.bEn)} <button class="link" data-open="${ff.id}">${t('open')}</button></div>`:'';
+  $('#sample').hidden=!S.sample;
+  $('#logi').placeholder=t('ph');
+  const ex=S.lang==='ru'?['2 яйца и тост','греческий йогурт 150 г с черникой','бег 30 мин','бургер и картошка фри','10000 шагов']:['2 eggs and toast','150 g greek yogurt with blueberries','run 30 min','burger and fries','10000 steps'];
+  $('#ex').innerHTML=ex.map(e=>`<button class="chip" type="button" data-ex="${esc(e)}">${esc(e)}</button>`).join('');
+}
+function logText(txt){
+  const r=parse(txt),d=day();let neu=0;
+  r.foods.forEach(({f,g})=>{d.items.push({id:f.id,g});S.xp+=10;if(!S.seen.includes(f.id)){S.seen.push(f.id);S.xp+=5;neu++}});
+  r.acts.forEach(({a,min})=>{d.acts.push({id:a.id,min,kcal:actKcal(a,min)});S.xp+=10});
+  if(r.foods.length)lastFact={id:(r.foods.find(x=>x.f.score>=4)||r.foods[0]).f.id,n:neu};
+  const fl=$('#flash');fl.hidden=!r.unk.length;fl.textContent=r.unk.length?t('unk')(r.unk.map(s=>'«'+s+'»').join(', ')):'';
+  save();renderHead();renderToday();
+}
+$('#logf').addEventListener('submit',e=>{e.preventDefault();const v=$('#logi').value.trim();if(!v)return;logText(v);$('#logi').value=''});
+document.addEventListener('click',e=>{
+  const ex=e.target.closest('[data-ex]');if(ex){logText(ex.dataset.ex);return}
+  const rm=e.target.closest('[data-rm]');if(rm){const k=rm.dataset.rm,d=day();(k[0]==='i'?d.items:d.acts).splice(+k.slice(1),1);save();renderHead();renderToday();return}
+  const op=e.target.closest('[data-open]');if(op){openSheet(op.dataset.open);return}
+});
+$('#reset').addEventListener('click',()=>{const lang=S.lang;S={lang,sample:false,xp:0,seen:[],days:{},weights:[],profile:{...S.profile,goal:S.profile.goal}};lastFact=null;save();renderAll()});
+
+/* ---------- atlas ---------- */
+let aCat='all';
+function renderAtlas(){
+  $('#a-q').placeholder=t('search');
+  $('#a-prog').textContent=`${S.seen.length} / ${F.length}`;$('#a-bar').style.width=S.seen.length/F.length*100+'%';
+  const so=$('#a-sort'),sv=so.value||'score';
+  so.innerHTML=[['score','sortScore'],['kcal','sortKcal'],['p','sortP'],['az','sortAZ']].map(([v,k])=>`<option value="${v}"${v===sv?' selected':''}>${t(k)}</option>`).join('');
+  $('#a-cats').innerHTML=[['all',[t('all'),t('all')]],...Object.entries(CATS)].map(([k,v])=>`<button class="chip" type="button" data-cat="${k}" aria-pressed="${k===aCat}">${esc(S.lang==='ru'?v[0]:v[1])}</button>`).join('');
+  const q=$('#a-q').value.trim().toLowerCase().replace(/ё/g,'е');
+  let L=F.filter(f=>(aCat==='all'||f.cat===aCat)&&(!q||f.ru.toLowerCase().replace(/ё/g,'е').includes(q)||f.en.toLowerCase().includes(q)||f.al.some(a=>a.replace('=','').startsWith(q))));
+  const cmp={score:(a,b)=>b.score-a.score||a.kcal-b.kcal,kcal:(a,b)=>a.kcal-b.kcal,p:(a,b)=>b.p-a.p,az:(a,b)=>nm(a).localeCompare(nm(b))}[sv];
+  L.sort(cmp);
+  $('#a-grid').innerHTML=L.map(f=>`<button class="food${S.seen.includes(f.id)?'':' unseen'}" type="button" data-open="${f.id}"><span class="disc" style="background:${f.col}"></span><b>${esc(nm(f))}</b><small>${f.kcal} ${t('kcal')} · ${t('prot')[0]} ${f.p} · ${t('fat')[0]} ${f.f} · ${t('carb')[0]} ${f.c}</small><span class="dots">${[1,2,3,4,5].map(i=>`<i class="${i<=f.score?'on':''}"></i>`).join('')}</span></button>`).join('');
+}
+$('#a-q').addEventListener('input',renderAtlas);$('#a-sort').addEventListener('change',renderAtlas);
+$('#a-cats').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(b){aCat=b.dataset.cat;renderAtlas()}});
+
+function openSheet(id){
+  const f=BY[id];if(!f)return;
+  if(!S.seen.includes(id)){S.seen.push(id);S.xp+=5;save();renderHead();if(cur==='atlas')renderAtlas()}
+  const ek=[f.p*4,f.f*9,f.c*4],es=ek.reduce((a,b)=>a+b,0)||1;
+  const por=S.lang==='ru'?f.porRu:f.porEn;
+  const sw=f.swap&&BY[f.swap];
+  const mic=[['vc',S.lang==='ru'?'Витамин C':'Vitamin C','мг'],['k',S.lang==='ru'?'Калий':'Potassium'],['mg',S.lang==='ru'?'Магний':'Magnesium'],['fe',S.lang==='ru'?'Железо':'Iron'],['ca',S.lang==='ru'?'Кальций':'Calcium'],['fib',t('fib')]];
+  const rows=[['kcal',t('kcal')],['p',t('prot')],['f',t('fat')],['c',t('carb')],['fib',t('fib')],['sug',t('sug')]];
+  $('#sheet').innerHTML=`<button class="x" id="sx" style="float:right" aria-label="close">×</button>
+  <div class="shead"><span class="disc" style="background:${f.col}"></span><div><h3>${esc(nm(f))}</h3><div class="mut">${esc(S.lang==='ru'?CATS[f.cat][0]:CATS[f.cat][1])} · ${t('score')} ${f.score}/5</div></div></div>
+  <p style="font-size:17px">${esc(S.lang==='ru'?f.bRu:f.bEn)}</p>
+  <div class="split">${ek.map((v,i)=>`<i style="width:${v/es*100}%;background:${['var(--tom)','var(--cit)','var(--carb)'][i]}"></i>`).join('')}</div>
+  <div class="legend">${['prot','fat','carb'].map((k,i)=>`<span><i style="background:${['var(--tom)','var(--cit)','var(--carb)'][i]}"></i>${t(k)} ${r0(ek[i]/es*100)}%</span>`).join('')}</div>
+  <div style="overflow-x:auto;margin-top:14px"><table><thead><tr><th></th><th class="r">${t('per100')}</th><th class="r">${esc(por)}, ${f.por} ${t('g')}</th></tr></thead><tbody>${rows.map(([k,l])=>`<tr><td>${l}</td><td class="r num">${k==='kcal'?f[k]:r1(f[k])}${k==='kcal'?'':' '+t('g')}</td><td class="r num">${k==='kcal'?r0(f[k]*f.por/100):r1(f[k]*f.por/100)}${k==='kcal'?'':' '+t('g')}</td></tr>`).join('')}</tbody></table></div>
+  <p class="mut small" style="margin:18px 0 4px">${t('micro')}</p>
+  ${mic.map(([k,l])=>{const pc=r0(f[k]/DV[k]*100);return`<div class="macro"><span>${l}</span><div class="bar"><i style="width:${Math.min(100,pc)}%;background:var(--leaf)"></i></div><span class="num">${pc}%</span></div>`}).join('')}
+  ${sw?`<div class="fact" style="border-color:var(--tom)"><b>${t('swapT')}</b>${esc(t('swapS')(nm(f),nm(sw),r0(f.kcal*f.por/100-sw.kcal*sw.por/100)))} <button class="link" data-open="${sw.id}">${t('open')}</button></div>`:''}
+  <form class="log" id="sf" style="margin-top:18px"><input id="sg" type="number" min="1" value="${f.por}" style="flex:0 1 8em" aria-label="grams"><span style="align-self:center">${t('g')}</span><button class="btn">${t('addDiary')}</button></form><p class="note" id="sok" hidden>${t('added')}</p>`;
+  $('#sheetbg').hidden=false;$('#sx').focus();
+  $('#sx').onclick=closeSheet;
+  $('#sf').onsubmit=e=>{e.preventDefault();const g=+$('#sg').value;if(g>0){day().items.push({id,g:r0(g)});S.xp+=10;save();renderHead();renderToday();$('#sok').hidden=false}};
+}
+function closeSheet(){$('#sheetbg').hidden=true}
+$('#sheetbg').addEventListener('click',e=>{if(e.target.id==='sheetbg')closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+/* ---------- compare ---------- */
+function renderCmp(){
+  const mode=$('#c-mode').value||'n',nut=$('#c-nut').value||'p',cat=$('#c-cat').value||'all';
+  $('#c-mode').innerHTML=`<option value="n"${mode==='n'?' selected':''}>${t('modeN')}</option><option value="k"${mode==='k'?' selected':''}>${t('modeK')}</option>`;
+  $('#c-nut').innerHTML=Object.entries(NUTS).filter(([k])=>k!=='kcal').map(([k,v])=>`<option value="${k}"${k===nut?' selected':''}>${S.lang==='ru'?v[0]:v[1]} (${S.lang==='ru'?v[2]:v[3]})</option>`).join('');
+  $('#c-nut').hidden=mode==='k';
+  $('#c-cat').innerHTML=`<option value="all">${t('catAll')}</option><option value="h"${cat==='h'?' selected':''}>${t('catHealthy')}</option>`;
+  const amtEl=$('#c-amt');
+  if(!amtEl.value||amtEl.dataset.m!==mode+nut){amtEl.value=mode==='k'?500:{p:100,fib:30,vc:90,k:3500,fe:18,ca:1000,mg:400}[nut];amtEl.dataset.m=mode+nut}
+  const amt=Math.max(1,+amtEl.value||1);
+  const pool=F.filter(f=>cat==='all'||(f.cat!=='junk'&&f.cat!=='drink'));
+  const kg=g=>g>=1000?r1(g/1000)+' '+(S.lang==='ru'?'кг':'kg'):r0(g)+' '+t('g');
+  let rows,find;
+  if(mode==='n'){
+    rows=pool.filter(f=>f[nut]>0).map(f=>{const g=amt/f[nut]*100;return{f,g,v:f.kcal*g/100}}).filter(r=>r.g<=3000).sort((a,b)=>a.v-b.v);
+    if(!rows.length){$('#c-list').innerHTML='';$('#c-find').innerHTML='';return}
+    const mx=Math.max(...rows.map(r=>r.v));const NU=NUTS[nut];
+    const b=rows[0],w=rows[rows.length-1];
+    find=rows.length?t('findN')(amt,S.lang==='ru'?NU[2]:NU[3],S.lang==='ru'?NU[0]:NU[1],esc(nm(b.f)),fmt(b.v),esc(nm(w.f)),fmt(w.v)):'';
+    $('#c-list').innerHTML=rows.map(r=>`<li><span class="sw" style="background:${r.f.col}"></span><span>${esc(nm(r.f))}<br><span class="mut small num">${t('need')} ${kg(r.g)}</span></span><div class="bar"><i style="width:${Math.max(1,r.v/mx*100)}%;background:${r.f.cat==='junk'||r.f.cat==='drink'?'var(--tom)':'var(--leaf)'}"></i></div><span class="v num">${fmt(r.v)} ${t('kcal')}</span></li>`).join('');
+  }else{
+    rows=pool.filter(f=>f.kcal>0).map(f=>({f,g:amt/f.kcal*100})).sort((a,b)=>b.g-a.g);
+    const mx=Math.log10(rows[0].g+1);
+    const b=rows[0],w=rows[rows.length-1];
+    find=t('findK')(fmt(amt),esc(nm(b.f)),kg(b.g),esc(nm(w.f)),kg(w.g));
+    $('#c-list').innerHTML=rows.map(r=>`<li><span class="sw" style="background:${r.f.col}"></span><span>${esc(nm(r.f))}<br><span class="mut small num">${t('prot').toLowerCase()} ${r0(r.f.p*r.g/100)} ${t('g')}</span></span><div class="bar"><i style="width:${Math.max(1,Math.log10(r.g+1)/mx*100)}%;background:${r.f.cat==='junk'||r.f.cat==='drink'?'var(--tom)':'var(--leaf)'}"></i></div><span class="v num">${kg(r.g)}</span></li>`).join('');
+  }
+  $('#c-find').innerHTML=find;
+}
+['#c-mode','#c-nut','#c-cat'].forEach(s=>$(s).addEventListener('change',renderCmp));$('#c-amt').addEventListener('input',renderCmp);
+
+/* ---------- plan ---------- */
+const ACTL=[[1.2,'a1'],[1.375,'a2'],[1.55,'a3'],[1.725,'a4'],[1.9,'a5']];
+function fillForm(){
+  const p=S.profile;
+  $('#p-sex').innerHTML=`<option value="m">${t('male')}</option><option value="f">${t('female')}</option>`;$('#p-sex').value=p.sex;
+  $('#p-act').innerHTML=ACTL.map(([v,k])=>`<option value="${v}">${t(k)}</option>`).join('');$('#p-act').value=String(p.act);
+  $('#p-age').value=p.age;$('#p-h').value=p.h;$('#p-w').value=p.w;$('#p-goal').value=p.goal;$('#p-pace').value=p.pace;$('#p-cheat').value=p.cheat;$('#p-cheatk').value=p.cheatk;
+  $('#w-in').placeholder=String(p.w);
+}
+function readForm(){
+  const n=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)&&v>0?v:d};const p=S.profile;
+  Object.assign(p,{sex:$('#p-sex').value,age:n('#p-age',p.age),h:n('#p-h',p.h),w:n('#p-w',p.w),goal:n('#p-goal',p.goal),act:n('#p-act',p.act),pace:n('#p-pace',p.pace),cheat:+$('#p-cheat').value,cheatk:n('#p-cheatk',p.cheatk)});
+  save();renderPlan();
+}
+['#p-sex','#p-age','#p-h','#p-w','#p-goal','#p-act','#p-pace','#p-cheat','#p-cheatk'].forEach(s=>$(s).addEventListener('input',readForm));
+$('#wf').addEventListener('submit',e=>{e.preventDefault();const v=parseFloat($('#w-in').value);if(!(v>30))return;S.weights=S.weights.filter(x=>x.d!==dk());S.weights.push({d:dk(),w:v});S.profile.w=v;S.xp+=15;$('#w-in').value='';save();fillForm();renderHead();renderPlan()});
+let PL=null;
+function renderPlan(){
+  const p=S.profile,c=calc(),L=S.lang;
+  $('#p-pace-v').textContent=`${p.pace} ${t('perWeek')}`;$('#p-cheat-v').textContent=p.cheat;$('#p-cheatk-v').textContent=`+${fmt(p.cheatk)} ${t('kcal')}`;
+  const dd=c.target-c.tdee;
+  const wkPlan=7*dd/7700,wkCheat=(7*dd+c.dir*0+p.cheat*p.cheatk)/7700;
+  const diff=p.goal-p.w;
+  const weeks=w=>c.dir===0?0:(Math.sign(w)===c.dir&&w!==0?diff/w:Infinity);
+  const n1=weeks(wkPlan),n2=c.dir<0?weeks(wkCheat):n1;
+  const date=n=>{const d=new Date();d.setDate(d.getDate()+Math.round(n*7));return d.toLocaleDateString(L==='ru'?'ru-RU':'en-US',{day:'numeric',month:'long',year:'numeric'})};
+  let find;
+  if(c.dir===0)find=t('plMaint');
+  else if(!isFinite(n1))find=t('never');
+  else find=t('plFind')(p.goal,date(n1),Math.ceil(n1))+' '+(c.dir<0&&p.cheat?(isFinite(n2)?t('cheatDelay')(Math.ceil(n2-n1),date(n2)):t('never')):(c.dir<0?t('noCheat'):''));
+  $('#pl-find').innerHTML=find;
+  $('#pl-figs').innerHTML=[[t('bmr'),fmt(c.bmr)],[t('tdee'),fmt(c.tdee)],[t('tgt'),fmt(c.target)],[t('weeks'),isFinite(n1)?Math.ceil(n1):'—']].map(([l,v],i)=>`<div class="${i===2?'t':''}"><b class="num">${v}</b><span>${l}${i<3?', '+t('kcal'):''}</span></div>`).join('');
+  const warn=[];if(c.floored)warn.push(t('floor')(c.floor));if(p.pace>p.w*.01)warn.push(t('fast'));
+  $('#pl-warn').hidden=!warn.length;$('#pl-warn').textContent=warn.join(' ');
+  PL={p,n1,n2,wkPlan,wkCheat,dir:c.dir};drawPlan();
+}
+const plFig=$('#pl-fig');
+function drawPlan(){
+  if(!PL||cur!=='plan')return;
+  const{p,n1,n2,wkPlan,wkCheat,dir}=PL;const W=plFig.clientWidth,H=plFig.clientHeight;if(!W)return;
+  const today=new Date(dk()).getTime();
+  const pts=S.weights.map(x=>({x:(new Date(x.d).getTime()-today)/6048e5,y:x.w}));
+  const end1=isFinite(n1)?n1:26,end2=isFinite(n2)?Math.min(n2,104):Math.max(end1*1.5,26);
+  const x0=Math.min(0,...pts.map(q=>q.x)),x1=Math.max(4,Math.min(104,Math.max(end1,dir<0&&p.cheat?end2:0)));
+  const ys=[p.w,p.goal,...pts.map(q=>q.y)];const yLo=Math.floor(Math.min(...ys)-1),yHi=Math.ceil(Math.max(...ys)+1);
+  const m={l:40,r:16,t:14,b:28};
+  const X=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r),Y=v=>m.t+(yHi-v)/(yHi-yLo)*(H-m.t-m.b);
+  const line=(rate,end)=>{const e=Math.min(end,x1);return`M${X(0)},${Y(p.w)} L${X(e)},${Y(p.w+rate*e)}`+(end<x1&&isFinite(end)?` L${X(x1)},${Y(p.goal)}`:'')};
+  const yStep=Math.max(1,Math.ceil((yHi-yLo)/(H<300?4:6)));
+  let yt='';for(let v=Math.ceil(yLo/yStep)*yStep;v<=yHi;v+=yStep)yt+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+  const xStep=[1,2,4,8,13,26,52].find(s=>(x1-x0)/s<=(W<520?5:9))||52;
+  let xt='';for(let v=Math.ceil(x0/xStep)*xStep;v<=x1;v+=xStep)xt+=`<text x="${X(v)}" y="${H-8}" text-anchor="middle">${v===0?(S.lang==='ru'?'сейчас':'now'):(v>0?'+':'')+v+' '+t('wk')}</text>`;
+  const e1=Math.min(isFinite(n1)?n1:x1,x1);
+  const area=`M${X(0)},${Y(p.w)} L${X(e1)},${Y(p.w+wkPlan*e1)} L${X(x1)},${Y(isFinite(n1)?p.goal:p.w+wkPlan*x1)} L${X(x1)},${H-m.b} L${X(0)},${H-m.b}Z`;
+  plFig.innerHTML=`<svg>${yt}${xt}
+  <path d="${area}" fill="var(--leaf)" opacity=".13"/>
+  <line x1="${m.l}" x2="${W-m.r}" y1="${Y(p.goal)}" y2="${Y(p.goal)}" stroke="var(--ink)" stroke-dasharray="4 5"/>
+  <text x="${W-m.r}" y="${Y(p.goal)+(dir<0?16:-8)}" text-anchor="end" style="fill:var(--ink)">${S.lang==='ru'?'цель':'goal'} ${p.goal}</text>
+  ${dir<0&&p.cheat?`<path d="${line(wkCheat,isFinite(n2)?n2:x1)}" fill="none" stroke="var(--tom)" stroke-width="2.5" stroke-dasharray="7 5"/>`:''}
+  <path d="${line(wkPlan,isFinite(n1)?n1:x1)}" fill="none" stroke="var(--leaf)" stroke-width="3.5" stroke-linecap="round"/>
+  ${pts.map(q=>`<circle cx="${X(q.x)}" cy="${Y(q.y)}" r="4.5" fill="var(--ink)"/>`).join('')}
+  </svg>`;
+}
+const plRO=new ResizeObserver(drawPlan);plRO.observe(plFig);
+
+/* ---------- shell ---------- */
+let cur='today';
+function show(v){
+  if(!['today','atlas','compare','plan'].includes(v))v='today';cur=v;
+  document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);
+  document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+  if(v==='atlas')renderAtlas();if(v==='compare')renderCmp();if(v==='plan'){fillForm();renderPlan()}if(v==='today')renderToday();
+}
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{history.replaceState(null,'','#'+b.dataset.v);show(b.dataset.v)}));
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+function i18n(){
+  document.documentElement.lang=S.lang;
+  document.querySelectorAll('[data-i]').forEach(el=>{const v=t(el.dataset.i);if(typeof v==='string')el.textContent=v});
+  $('#lang').textContent=S.lang==='ru'?'EN':'RU';document.title=t('title');
+}
+$('#lang').addEventListener('click',()=>{S.lang=S.lang==='ru'?'en':'ru';save();renderAll()});
+function renderAll(){i18n();renderHead();show(cur)}
+cur=location.hash.slice(1)||'today';
+renderAll();
+}
+</script>
